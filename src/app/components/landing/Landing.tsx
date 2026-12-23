@@ -8,7 +8,7 @@ import { Logo, LogoMark } from "../shared/Logo";
 import { SERVICES, SERVICE_CATEGORIES, categoryOf, type ServiceCategory } from "../customer/services";
 import { SERVICE_ICON } from "../customer/serviceIcons";
 import { ServiceRow } from "../customer/ServiceRow";
-import { PHONES, WORK_HOURS, CITY, SOCIAL, SITE, COMPANY, LAUNCH_SHORT } from "../../lib/contact";
+import { PHONES, WORK_HOURS, CITY, SOCIAL, SITE, COMPANY } from "../../lib/contact";
 import type { Tariff } from "../../lib/pricing";
 
 export type LegalKey = "terms" | "privacy" | "about" | "contact";
@@ -19,8 +19,6 @@ interface LandingProps {
   /** Захиалагчаар эсвэл хүргэгчээр эхлэх */
   onStart: (mode: "customer" | "courier") => void;
   onLegal: (page: LegalKey) => void;
-  /** Нээлтийн өмнө (захиалга хаалттай) — нээлтийн өдрийг харуулна */
-  prelaunch?: boolean;
   /** null = тариф ачаалагдаагүй. Үнэгүй бол карт дээр үнэ харуулахгүй. */
   tariff?: Tariff | null;
 }
@@ -196,27 +194,13 @@ function SectionHead({ title, body }: { title: string; body: string }) {
 }
 
 /** Нийтэд нээлттэй нүүр хуудас — нэвтрээгүй зочинд харагдана */
-export function Landing({ hasSession, onStart, onLegal, prelaunch = false, tariff = null }: LandingProps) {
+export function Landing({ hasSession, onStart, onLegal, tariff = null }: LandingProps) {
   const year = new Date().getFullYear();
   const [cat, setCat] = useState<"all" | ServiceCategory>("all");
   const pool = cat === "all" ? SERVICES : SERVICES.filter((sv) => categoryOf(sv.id) === cat);
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      {/* ── Зарлал: хүргэгч бүртгэж байна ── */}
-      {!hasSession && (
-        <button
-          type="button"
-          onClick={() => onStart("courier")}
-          className="group w-full min-h-11 bg-[#16181d] text-white px-4 py-2 flex items-center justify-center gap-2.5 text-sm font-medium"
-        >
-          <span className="w-2 h-2 rounded-full bg-[var(--brand)] shrink-0" aria-hidden />
-          <span>Хүргэгч бүртгэж байна{prelaunch && <span className="text-white/75"> · {LAUNCH_SHORT}</span>}</span>
-          <span className={`${prelaunch ? "hidden sm:inline-flex" : "inline-flex"} items-center gap-1 font-semibold underline underline-offset-4`}>
-            Бүртгүүлэх <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-          </span>
-        </button>
-      )}
       {/* ── Hero ── */}
       <section className="relative overflow-hidden bg-[#0b0d12] text-white">
         {/* Дарханы зураг: утсан дээр дээд хэсэгт, компьютер дээр баруун талд тод харагдаж, бичгийн ард бүдгэрнэ */}
@@ -400,7 +384,6 @@ export function Landing({ hasSession, onStart, onLegal, prelaunch = false, tarif
           <section id="couriers" className="py-4 md:py-8 scroll-mt-4">
             <div className="rounded-2xl bg-[#16181d] text-white p-6 md:p-12 grid md:grid-cols-2 gap-8 md:gap-12 md:items-center">
               <div>
-                <p className="text-sm font-medium text-[#ff8a5c]">Одоо бүртгэж байна</p>
                 <h2 className="text-white mt-2" style={{ fontWeight: 700, fontSize: "clamp(1.6rem, 3.6vw, 2.25rem)", lineHeight: 1.12, letterSpacing: "-0.025em", textWrap: "balance" }}>
                   Чөлөөт цагаараа хүргэлт хийж орлого ол
                 </h2>

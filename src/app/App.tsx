@@ -253,7 +253,6 @@ function Inner() {
     return (
       <Landing
         hasSession={!!session}
-        prelaunch={!store.ordersOpen}
         tariff={store.loading ? null : store.tariff}
         onStart={(mode) => { setLoginMode(mode); setLandingDone(true); }}
         onLegal={openLegal}
