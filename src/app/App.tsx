@@ -435,6 +435,7 @@ function Inner() {
       {session.role === "customer" && (
         <CustomerApp
           ordersOpen={store.ordersOpen}
+          onCheckOrdersOpen={store.checkOrdersOpen}
           orders={store.orders}
           partners={store.partners}
           products={store.products}

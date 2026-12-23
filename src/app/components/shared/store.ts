@@ -383,6 +383,14 @@ export function useStore() {
     }
   }, []);
 
+  /** Захиалга нээлттэй эсэхийг серверээс дахин уншина */
+  const checkOrdersOpen = useCallback(async (): Promise<boolean> => {
+    const { data } = await supabase.from("settings").select("value").eq("key", "orders_open").limit(1);
+    const open = data?.[0]?.value === "1";
+    if (data) setOrdersOpenState(open);
+    return open;
+  }, []);
+
   // Нэвтрэх, гарах үед өгөгдлөө шинээр ачаална — DB хаалттай үед эрх нь өөрчлөгдөнө
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
@@ -417,7 +425,14 @@ export function useStore() {
       })
       .subscribe();
 
+    // Арын апп-аас буцаж ирэхэд тохиргоо (захиалга нээлттэй эсэх, тариф) шинэчлэгдэнэ
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshSettings();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
     return () => {
+      document.removeEventListener("visibilitychange", onVisible);
       supabase.removeChannel(ordersChannel);
       supabase.removeChannel(couriersChannel);
       supabase.removeChannel(partnersChannel);
@@ -1120,6 +1135,7 @@ export function useStore() {
     authRequired,
     ordersOpen,
     setOrdersOpen,
+    checkOrdersOpen,
     tariff,
     loading,
     operatorAccounts,
