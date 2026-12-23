@@ -99,8 +99,9 @@ export default function MapView({ layerToggle = true, className = "", ...props }
   }
   const pinned = className.split(" ").some((c) => c === "absolute" || c === "fixed");
   const inner = { ...props, satellite, className: "absolute inset-0" };
+  // isolate: товчны z-index апп-ын цонхнуудын дээгүүр гарахгүй
   return (
-    <div className={`${pinned ? "" : "relative"} overflow-hidden ${className}`}>
+    <div className={`isolate ${pinned ? "" : "relative"} overflow-hidden ${className}`}>
       <Suspense fallback={<div className="absolute inset-0 bg-secondary animate-pulse" />}>
         {useGoogle ? <GoogleMapView {...inner} onFail={() => setGoogleFailed(true)} /> : <LeafletMapView {...inner} />}
       </Suspense>

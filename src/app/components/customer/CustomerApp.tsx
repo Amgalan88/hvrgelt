@@ -31,7 +31,7 @@ import type { PlaceResult } from "../../lib/places";
 import { routeUrl, isLatLng, distanceKm, watchCourierLocation, agoText, currentPosition, geoErrorText, type GeoError, type LatLng, type CourierLocation } from "../../lib/geo";
 import type { MapMarker } from "../shared/MapView";
 import { useRoute } from "../../lib/route";
-import { LAUNCH_DATE, LAUNCH_SHORT } from "../../lib/contact";
+import { LAUNCH_TEXT } from "../../lib/contact";
 
 const MapView = lazy(() => import("../shared/MapView"));
 
@@ -172,6 +172,8 @@ interface CustomerAppProps {
   products: PartnerProduct[];
   bankInfo: string;
   courierDocs: (courierId?: string) => CourierDocs | undefined;
+  /** Хүргэгчийн үнэлгээний дундаж (DB) */
+  courierRating: (courierId?: string) => number | undefined;
   onAddOrder: (order: NewOrder) => Promise<string>;
   /** Байршлаар шууд үнэ бодох тариф */
   tariff: Tariff;
@@ -332,7 +334,7 @@ function RoutePreview({
   );
 }
 
-export function CustomerApp({ ordersOpen = true, orders, partners, products, bankInfo, courierDocs, onAddOrder, tariff, onCancelOrder, onConfirmOrder, onCreatePayment, onCheckPayment, onMarkPaid, testPayments = false, viewAs = false, onRate, onFeedback, myOrderId, setMyOrderId, userName, userId, userPhone, onUpdateAuth, onLogout, phoneVerified = null, onPhoneChanged, phoneUnverified = false, onRequestVerify }: CustomerAppProps) {
+export function CustomerApp({ ordersOpen = true, orders, partners, products, bankInfo, courierDocs, courierRating, onAddOrder, tariff, onCancelOrder, onConfirmOrder, onCreatePayment, onCheckPayment, onMarkPaid, testPayments = false, viewAs = false, onRate, onFeedback, myOrderId, setMyOrderId, userName, userId, userPhone, onUpdateAuth, onLogout, phoneVerified = null, onPhoneChanged, phoneUnverified = false, onRequestVerify }: CustomerAppProps) {
   const { savedAddresses, quickOrders, saveQuickOrders, photoUrl } = useUser();
   const { offerUndo } = useUndo();
   const [helpOpen, setHelpOpen] = useFirstVisitHelp("customer");
@@ -1410,10 +1412,10 @@ export function CustomerApp({ ordersOpen = true, orders, partners, products, ban
 
                 {courierProfileOpen && myOrder.courierName && (
                   <CourierProfileModal
-                    courierId={myOrder.courierId ?? myOrder.courierName}
                     name={myOrder.courierName}
                     phone={myOrder.courierPhone ?? ""}
                     docs={courierDocs(myOrder.courierId)}
+                    rating={courierRating(myOrder.courierId)}
                     onClose={() => setCourierProfileOpen(false)}
                   />
                 )}
@@ -1753,17 +1755,16 @@ export function CustomerApp({ ordersOpen = true, orders, partners, products, ban
           >
             <motion.div
               role="dialog"
-              aria-label={`${LAUNCH_DATE}-нд нээгдэнэ`}
+              aria-label={LAUNCH_TEXT}
               className="bg-card w-full max-w-sm rounded-t-2xl sm:rounded-2xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center"
               initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }}
               transition={{ type: "spring", damping: 26, stiffness: 320 }}
               onClick={(e) => e.stopPropagation()}
             >
               <img src="/logo-full.png" alt="" className="w-20 h-20 rounded-full mx-auto shadow-lg" />
-              <p className="mt-4 inline-flex items-center rounded-full bg-primary/12 text-primary px-4 py-1 text-3xl font-extrabold tabular tracking-tight">{LAUNCH_SHORT}</p>
-              <p className="text-xl font-extrabold mt-3">{LAUNCH_DATE}-нд нээгдэнэ</p>
+              <p className="text-xl font-bold mt-4">{LAUNCH_TEXT}</p>
               <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                Бид захиалга авахад бэлтгэж байна. Бүртгэл тань хадгалагдсан — {LAUNCH_SHORT}-нээс энэ апп-аас шууд захиалж болно.
+                Бид захиалга авахад бэлтгэж байна. Бүртгэл тань хадгалагдсан — нээгдмэгц энэ апп-аас шууд захиалж болно.
               </p>
               <button
                 onClick={() => setSoonOpen(false)}

@@ -16,9 +16,10 @@ export const PHONES: ContactPhone[] = [
 
 export const WORK_HOURS = "08:00 – 22:00";
 
-/** Нээлтийн өдөр — захиалга авч эхлэх (Супер админ «Захиалга авах»-ыг асаана) */
-export const LAUNCH_DATE = "11 сарын 11";
-export const LAUNCH_SHORT = "11.11";
+/** Захиалга хаалттай үед харагдах бичиг. Огноо тогтвол энд бичнэ (Супер админ «Захиалга авах»-ыг асаахад алга болно) */
+export const LAUNCH_TEXT = "Тун удахгүй нээгдэнэ";
+/** Нүүр хуудасны дээд мөрөнд — нарийн дэлгэцэд нэг мөрөнд багтана */
+export const LAUNCH_SHORT = "Тун удахгүй";
 export const CITY = "Дархан хот";
 
 export const SOCIAL = {

@@ -1,5 +1,5 @@
 import { UndoProvider } from "./components/shared/Undo";
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import type { UserRole } from "./components/shared/types";
 import { useStore } from "./components/shared/store";
 import { UserProvider, useUser } from "./components/shared/UserContext";
@@ -21,7 +21,6 @@ import { loadPhoneGate, type PhoneGateState } from "./lib/phoneStatus";
 import { PhoneGate } from "./components/auth/PhoneVerify";
 import { ACTIVE_STATUSES } from "./components/shared/types";
 import { supabase } from "./lib/supabase";
-import { MockPage } from "./components/MockPage";
 import { Landing, type LegalKey } from "./components/landing/Landing";
 import { LegalPage } from "./components/landing/LegalPage";
 import { motion, AnimatePresence } from "motion/react";
@@ -458,6 +457,7 @@ function Inner() {
               verifiedAt: c.verifiedAt,
             };
           }}
+          courierRating={(courierId) => store.courierAccounts.find((x) => x.id === courierId)?.rating}
           onAddOrder={store.addOrder}
           onCancelOrder={store.cancelOrder}
           onConfirmOrder={store.confirmOrder}
@@ -576,14 +576,15 @@ function Inner() {
 }
 
 // /mock — хөгжүүлэлтийн туршилтын хуудас (MockPage.tsx). Supabase-гүйгээр
-// ажиллах тул store ачаалахгүй.
+// ажиллах тул store ачаалахгүй. Зохиомол өгөгдөлтэй тул зөвхөн локал (dev) дээр.
+const MockPage = import.meta.env.DEV ? lazy(() => import("./components/MockPage").then((m) => ({ default: m.MockPage }))) : null;
 const isMockRoute = typeof window !== "undefined" && /^\/mock\/?$/.test(window.location.pathname);
 
 export default function App() {
   return (
     <UserProvider>
       <UndoProvider>
-        {isMockRoute ? <MockPage /> : <Inner />}
+        {MockPage && isMockRoute ? <Suspense fallback={null}><MockPage /></Suspense> : <Inner />}
       </UndoProvider>
     </UserProvider>
   );
