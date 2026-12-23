@@ -4,18 +4,19 @@ import { useUndo } from "../shared/Undo";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
 import { useEffect, useMemo, useState, lazy, Suspense, type ReactNode } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { MapPin, ArrowRight, Package, Clock, CheckCircle, Circle, Truck, Phone, X, Star, Home, Briefcase, Search, Store, Plus, Map as MapIcon, ArrowLeft, LocateFixed, Hand, CircleX, ChevronDown, User as UserIcon } from "lucide-react";
+import { MapPin, ArrowRight, Package, Clock, Circle, Truck, Phone, X, Star, Home, Briefcase, Search, Store, Plus, Map as MapIcon, ArrowLeft, LocateFixed, Hand, CircleX, ChevronDown, User as UserIcon } from "lucide-react";
 import type { Order, OrderStatus, CourierDocs, BasketItem, PartnerProduct } from "../shared/types";
 import type { PaymentIntent, NewOrder } from "../shared/store";
-import { quoteDelivery, roadKm, AUTO_PRICE_SERVICES, startingPrice, type Tariff, type Quote } from "../../lib/pricing";
+import { quoteDelivery, roadKm, AUTO_PRICE_SERVICES, type Tariff, type Quote } from "../../lib/pricing";
 import { useUser, type QuickOrder } from "../shared/UserContext";
 import { Spinner } from "../shared/Spinner";
 import { SettingsPage } from "./SettingsPage";
 import { OrderHistory } from "./OrderHistory";
 import { PARTNER_CATEGORIES, type Partner, type PartnerCategory } from "./partners";
-import { SERVICES, serviceById, subServiceById, visibleSubs, SERVICE_CATEGORIES, categoryOf, isFeaturedService, type Service, type ServiceCategory } from "./services";
+import { SERVICES, serviceById, subServiceById, visibleSubs, SERVICE_CATEGORIES, categoryOf, type ServiceCategory } from "./services";
 import { serviceIcon } from "./serviceIcons";
 import { ServiceThumb } from "./ServiceThumb";
+import { ServiceRow } from "./ServiceRow";
 import { CourierProfileModal } from "./CourierProfileModal";
 import { CargoDetails, type CargoInfo } from "./CargoDetails";
 import { PaymentPanel } from "./PaymentPanel";
@@ -836,40 +837,39 @@ export function CustomerApp({ ordersOpen = true, orders, partners, products, ban
             {/* FORM — алхам алхмаар асуулт */}
             {orderStep === "form" && (
               <div className="space-y-4">
-                {/* Асуултын баннер */}
-                <div className="relative overflow-hidden rounded-2xl bg-[#16181d] text-white p-5 border border-white/5">
-                  <div className="absolute -right-12 -top-12 w-44 h-44 rounded-full bg-[var(--brand)]/30 blur-2xl pointer-events-none" />
-                  <div className="relative flex items-center justify-between h-8">
-                    {formStep > 0 ? (
+                {/* Асуулт ба явц — хайрцаггүй, агуулгад зай үлдээнэ */}
+                <div>
+                  <div className="flex items-center gap-3">
+                    {formStep > 0 && (
                       <button
                         onClick={() => goStep((formStep - 1) as FormStep)}
-                        className="flex items-center gap-1 min-h-11 text-sm text-white/75 hover:text-white -ml-1 pr-2"
+                        className="flex items-center gap-1 min-h-11 text-sm text-muted-foreground hover:text-foreground pr-1"
                       >
                         <ArrowLeft className="w-4 h-4" /> Буцах
                       </button>
-                    ) : <span />}
-                    <span className="text-xs font-semibold text-white/75 tabular">Алхам {formStep + 1}/{WIZARD_STEPS.length}</span>
+                    )}
+                    <div className="flex-1 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${WIZARD_STEPS.length}, 1fr)` }} aria-hidden>
+                      {WIZARD_STEPS.map((_, i) => (
+                        <span key={i} className={`h-1 rounded-full transition-colors ${i <= formStep ? "bg-primary" : "bg-switch-background"}`} />
+                      ))}
+                    </div>
+                    <span className="text-xs text-muted-foreground tabular" aria-label={`Алхам ${formStep + 1}, нийт ${WIZARD_STEPS.length}`}>{formStep + 1}/{WIZARD_STEPS.length}</span>
                   </div>
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={formStep}
-                      className="relative mt-2"
+                      className="mt-3"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
                       transition={{ duration: 0.18 }}
                     >
-                      <h1 className="text-white" style={{ fontWeight: 800, fontSize: "1.75rem", lineHeight: 1.12 }}>
+                      <h1 style={{ fontWeight: 700, fontSize: "1.625rem", lineHeight: 1.15 }}>
                         {WIZARD_STEPS[formStep].q}
                       </h1>
-                      <p className="text-white/75 text-sm mt-1.5">{WIZARD_STEPS[formStep].hint}</p>
+                      <p className="text-muted-foreground text-sm mt-1">{WIZARD_STEPS[formStep].hint}</p>
                     </motion.div>
                   </AnimatePresence>
-                  <div className="relative grid gap-1.5 mt-4" style={{ gridTemplateColumns: `repeat(${WIZARD_STEPS.length}, 1fr)` }}>
-                    {WIZARD_STEPS.map((_, i) => (
-                      <span key={i} className={`h-1 rounded-full transition-colors ${i <= formStep ? "bg-[var(--brand)]" : "bg-white/15"}`} />
-                    ))}
-                  </div>
                 </div>
 
                 <AnimatePresence mode="wait">
@@ -935,54 +935,17 @@ export function CustomerApp({ ordersOpen = true, orders, partners, products, ban
                         );
                       })}
                     </div>
-                    {(() => {
-                      const pool = SERVICES.filter((sv) => serviceCat === "all" || categoryOf(sv.id) === serviceCat);
-                      const lead = pool.filter((sv) => isFeaturedService(sv.id));
-                      const tail = pool.filter((sv) => !isFeaturedService(sv.id));
-                      const row = (sv: Service, large: boolean) => {
-                        const active = sv.id === serviceId;
-                        const from = startingPrice(tariff, sv.id);
-                        return (
-                          <button
-                            key={sv.id}
-                            type="button"
-                            onClick={() => { pickService(sv.id); goStep(1); }}
-                            className={`w-full flex items-center gap-3 text-left transition-colors ${
-                              large
-                                ? `rounded-2xl border p-4 ${active ? "bg-primary/[0.07] border-primary" : "bg-card border-border hover:border-primary/40"}`
-                                : `px-3.5 py-3 ${active ? "bg-primary/[0.07]" : "hover:bg-secondary/50"}`
-                            }`}
-                          >
-                            <span className={`${large ? "w-[88px] h-[88px]" : "w-[72px] h-[72px]"} rounded-2xl overflow-hidden flex items-center justify-center shrink-0 ${active ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground"}`}>
-                              <ServiceThumb id={sv.id} iconClassName={large ? "w-10 h-10" : "w-8 h-8"} />
-                            </span>
-                            <span className="flex-1 min-w-0">
-                              <span className="block text-lg font-bold leading-snug">{sv.label}</span>
-                              <span className="block text-sm text-muted-foreground mt-0.5">{sv.desc}</span>
-                              <span className="block text-base font-extrabold text-primary mt-1 tabular">{from != null ? `₮${from.toLocaleString()}-аас` : "Үнэ тохиролцоно"}</span>
-                            </span>
-                            {active
-                              ? <CheckCircle className="w-5 h-5 text-primary shrink-0" />
-                              : <ArrowRight className="w-5 h-5 text-muted-foreground shrink-0" />}
-                          </button>
-                        );
-                      };
-                      return (
-                        <div className="space-y-3">
-                          {lead.length > 0 && (
-                            <div className="space-y-2">
-                              {serviceCat === "all" && <p className="text-sm font-semibold px-1">Гол үйлчилгээ</p>}
-                              {lead.map((sv) => row(sv, true))}
-                            </div>
-                          )}
-                          {tail.length > 0 && (
-                            <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
-                              {tail.map((sv) => row(sv, false))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    <div className="divide-y divide-border -mt-1">
+                      {SERVICES.filter((sv) => serviceCat === "all" || categoryOf(sv.id) === serviceCat).map((sv) => (
+                        <ServiceRow
+                          key={sv.id}
+                          sv={sv}
+                          tariff={tariff}
+                          active={sv.id === serviceId}
+                          onClick={() => { pickService(sv.id); goStep(1); }}
+                        />
+                      ))}
+                    </div>
 
                     {quickOrders.length === 0 && (
                       <button onClick={openQuickAdd} className="w-full flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors py-1">
