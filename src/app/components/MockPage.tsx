@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import { Star, ArrowRight, Sun, Moon, ArrowLeft } from "lucide-react";
+import type { Vehicle } from "../lib/vehicles";
 import { useUser } from "./shared/UserContext";
 import { Logo } from "./shared/Logo";
 import { CourierProfileModal } from "./customer/CourierProfileModal";
@@ -13,6 +14,7 @@ export function MockPage() {
   const { theme, toggleTheme } = useUser();
   const [open, setOpen] = useState<string | null>(null);
   const active = DEMO_COURIERS.find((c) => c.id === open);
+  const profile = active && courierProfile(active.id, active.name, active.phone);
 
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col" style={{ fontFamily: "var(--font-body)" }}>
@@ -76,11 +78,15 @@ export function MockPage() {
         </a>
       </div>
 
-      {active && (
+      {active && profile && (
         <CourierProfileModal
-          courierId={active.id}
           name={active.name}
           phone={active.phone}
+          rating={profile.rating}
+          docs={{
+            vehicle: profile.vehicle as Vehicle, photoUrl: profile.photo, licensePhotoUrl: profile.licenseImg, carPhotoUrl: profile.carImg,
+            plate: profile.plate, licenseClass: profile.licenseClass, licenseExpiry: profile.licenseExpiry, verified: true,
+          }}
           onClose={() => setOpen(null)}
         />
       )}

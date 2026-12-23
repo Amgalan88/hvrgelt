@@ -211,7 +211,7 @@ export function Landing({ hasSession, onStart, onLegal, prelaunch = false, tarif
           className="group w-full min-h-11 bg-[#16181d] text-white px-4 py-2 flex items-center justify-center gap-2.5 text-sm font-medium"
         >
           <span className="w-2 h-2 rounded-full bg-[var(--brand)] shrink-0" aria-hidden />
-          <span>Хүргэгч бүртгэж байна{prelaunch && <span className="text-white/75"> · {LAUNCH_SHORT}-нд нээгдэнэ</span>}</span>
+          <span>Хүргэгч бүртгэж байна{prelaunch && <span className="text-white/75"> · {LAUNCH_SHORT}</span>}</span>
           <span className={`${prelaunch ? "hidden sm:inline-flex" : "inline-flex"} items-center gap-1 font-semibold underline underline-offset-4`}>
             Бүртгүүлэх <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
           </span>
