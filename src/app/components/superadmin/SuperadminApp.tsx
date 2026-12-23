@@ -1,3 +1,4 @@
+import { StatStrip } from "../shared/StatStrip";
 import { AnimatePresence } from "motion/react";
 import { LocationPicker } from "../customer/LocationPicker";
 import { TariffSettings } from "./TariffSettings";
@@ -455,18 +456,13 @@ export function SuperadminApp({
 
       <div className="max-w-2xl mx-auto w-full px-4 py-4 space-y-4">
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { label: "Оператор", value: activeOps, color: "text-purple-400", bg: "bg-purple-500/10 border-purple-500/20" },
-            { label: "Хүргэгч", value: activeCrs, color: "text-primary", bg: "bg-primary/10 border-primary/20" },
-            { label: "Газар", value: partnerCount, color: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
-          ].map((s) => (
-            <div key={s.label} className={`${s.bg} border rounded-xl p-3 text-center`}>
-              <p className={`text-2xl font-bold ${s.color}`} style={{ fontFamily: "var(--font-display)" }}>{s.value}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{s.label}</p>
-            </div>
-          ))}
-        </div>
+        <StatStrip
+          stats={[
+            { label: "Оператор", value: activeOps },
+            { label: "Хүргэгч", value: activeCrs },
+            { label: "Газар", value: partnerCount },
+          ]}
+        />
 
         {/* Tabs — утсан дээр хажуу тийш гүйлгэнэ */}
         <div className="flex gap-1 bg-secondary/50 p-1 rounded-xl overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

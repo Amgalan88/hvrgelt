@@ -3,7 +3,7 @@ import { serviceIcon } from "./serviceIcons";
 import { serviceCardImage } from "./serviceImages";
 
 /**
- * Үйлчилгээний картын зургийн слот. Хамгийн багадаа 72×72.
+ * Үйлчилгээний картын зургийн слот. Хэмжээг эцэг элемент тогтооно.
  * Зургийн src тохируулаагүй, эсвэл ачаалалт амжилтгүй бол одоогийн icon.
  */
 export function ServiceThumb({ id, iconClassName = "w-8 h-8" }: { id?: string; iconClassName?: string }) {
@@ -13,7 +13,7 @@ export function ServiceThumb({ id, iconClassName = "w-8 h-8" }: { id?: string; i
   const Icon = serviceIcon(id);
 
   return (
-    <span className="relative flex h-full w-full min-h-[72px] min-w-[72px] items-center justify-center">
+    <span className="relative flex h-full w-full items-center justify-center">
       {src && !failed ? (
         <img
           src={src}

@@ -1,3 +1,4 @@
+import { StatStrip } from "../shared/StatStrip";
 import { NotifyCard } from "../shared/NotifyCard";
 import { RoleHeader } from "../shared/RoleHeader";
 import { useState, useEffect, useRef } from "react";
@@ -230,18 +231,13 @@ export function CourierApp({ orders, courierId, courierName, courierInfo, accoun
           <PhoneManage phone={courierInfo?.phone ?? ""} verified={phoneVerified} onChanged={onPhoneChanged} />
         )}
         {/* Today stats */}
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { label: "Идэвхтэй", value: activeOrders.length, color: "text-primary", bg: "bg-primary/10 border-primary/20" },
-            { label: "Өнөөдөр хүргэсэн", value: todayDone.length, color: "text-green-400", bg: "bg-green-500/10 border-green-500/20" },
-            { label: "Өнөөдрийн орлого", value: `₮${todayEarnings.toLocaleString()}`, color: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
-          ].map((s) => (
-            <div key={s.label} className={`${s.bg} border rounded-xl p-2.5 text-center`}>
-              <p className={`text-lg font-bold font-mono ${s.color}`} style={{ fontFamily: "var(--font-display)" }}>{s.value}</p>
-              <p className="text-xs text-muted-foreground leading-tight mt-0.5">{s.label}</p>
-            </div>
-          ))}
-        </div>
+        <StatStrip
+          stats={[
+            { label: "Идэвхтэй", value: activeOrders.length, highlight: activeOrders.length > 0 },
+            { label: "Өнөөдөр хүргэсэн", value: todayDone.length },
+            { label: "Өнөөдрийн орлого", value: `₮${todayEarnings.toLocaleString()}` },
+          ]}
+        />
 
         {/* Шинэ хүргэгчийг ажилд гартал хөтөлнө */}
         {account && tab !== "docs" && (
@@ -316,7 +312,7 @@ export function CourierApp({ orders, courierId, courierName, courierInfo, accoun
                   {sharing.state === "error" && "Байршил илгээж чадсангүй. GPS асаалттай эсэхийг шалгана уу."}
                 </p>
                 {(sharing.state === "denied" || sharing.state === "error") && (
-                  <button onClick={sharing.retry} className="shrink-0 font-semibold text-primary">Дахин</button>
+                  <button onClick={sharing.retry} className="shrink-0 min-h-11 px-1 text-sm font-semibold text-primary">Дахин</button>
                 )}
               </div>
             )}

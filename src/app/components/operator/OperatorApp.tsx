@@ -1,3 +1,4 @@
+import { StatStrip } from "../shared/StatStrip";
 import { NotifyCard } from "../shared/NotifyCard";
 import { routeUrl } from "../../lib/geo";
 import { roadKm } from "../../lib/pricing";
@@ -122,19 +123,14 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
         {notify && <NotifyCard role="operator" userId={operatorId} />}
 
         {/* Stats */}
-        <div className="grid grid-cols-4 gap-2">
-          {[
-            { label: "Шинэ", value: newCount, color: "text-amber-400", ring: "border-amber-500/30 bg-amber-500/10" },
-            { label: "Хүргэгч?", value: waitingCourierCount, color: "text-cyan-400", ring: "border-cyan-500/30 bg-cyan-500/10" },
-            { label: "Идэвхтэй", value: activeCount, color: "text-primary", ring: "border-primary/30 bg-primary/10" },
-            { label: "Хүргэгдсэн", value: doneCount, color: "text-green-400", ring: "border-green-500/30 bg-green-500/10" },
-          ].map((s) => (
-            <div key={s.label} className={`${s.ring} border rounded-xl p-2.5 text-center`}>
-              <p className={`text-xl font-bold font-mono ${s.color}`} style={{ fontFamily: "var(--font-display)" }}>{s.value}</p>
-              <p className="text-xs text-muted-foreground">{s.label}</p>
-            </div>
-          ))}
-        </div>
+        <StatStrip
+          stats={[
+            { label: "Шинэ", value: newCount, highlight: newCount > 0 },
+            { label: "Хүргэгч хайж буй", value: waitingCourierCount, highlight: waitingCourierCount > 0 },
+            { label: "Идэвхтэй", value: activeCount },
+            { label: "Хүргэгдсэн", value: doneCount },
+          ]}
+        />
 
         {/* Courier strip */}
         <div>
@@ -155,11 +151,11 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`flex-1 py-1.5 rounded-lg text-xs transition-colors relative ${filter === f ? "bg-card text-foreground border border-border" : "text-muted-foreground"}`}
+              className={`flex-1 min-h-10 rounded-xl text-sm first-letter:uppercase transition-colors relative ${filter === f ? "bg-card text-foreground border border-border" : "text-muted-foreground"}`}
             >
               {f}
               {f === "шинэ" && newCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-amber-500 rounded-full text-white flex items-center justify-center" style={{ fontSize: "0.55rem" }}>
+                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 bg-primary rounded-full text-primary-foreground text-xs font-bold flex items-center justify-center">
                   {newCount}
                 </span>
               )}
@@ -168,7 +164,7 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
         </div>
 
         {/* Orders */}
-        <div className="space-y-2">
+        <div>
           {filtered.length === 0 && (
             <div className="text-center py-10 text-muted-foreground">
               <Package className="w-8 h-8 mx-auto mb-2 opacity-30" />
@@ -204,10 +200,10 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
                     </button>
                   </div>
                 )}
-              <div className={`bg-card border rounded-xl overflow-hidden ${order.status === "шинэ" ? "border-amber-500/30" : "border-border"}`}>
+              <div className={expanded ? "bg-card border border-border rounded-2xl overflow-hidden my-2" : "border-b border-border"}>
                 {/* Row */}
                 <button
-                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-secondary/30 transition-colors"
+                  className={`w-full flex items-center gap-3 py-3.5 text-left hover:bg-secondary/40 transition-colors ${expanded ? "px-4" : "px-1"}`}
                   onClick={() => {
                     const opening = !expanded;
                     setExpandedId(opening ? order.id : null);
@@ -221,13 +217,12 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
                         {STATUS_LABEL[order.status]}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {order.fromAddress} → {order.toAddress}
-                    </p>
+                    <p className="text-sm font-semibold leading-snug">{order.toAddress}</p>
+                    <p className="text-xs font-normal text-muted-foreground leading-snug mt-0.5">Авах: {order.fromAddress}</p>
                   </div>
                   <div className="text-right shrink-0">
                     {order.price > 0
-                      ? <p className="text-sm font-bold text-primary font-mono">₮{order.price.toLocaleString()}</p>
+                      ? <p className="text-sm font-bold text-primary">₮{order.price.toLocaleString()}</p>
                       : <p className="text-xs text-amber-400">Үнэ?</p>}
                     <p className="text-xs text-muted-foreground">{order.createdAt}</p>
                   </div>

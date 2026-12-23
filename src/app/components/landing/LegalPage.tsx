@@ -69,18 +69,18 @@ export function LegalPage({ page, onBack }: { page: LegalKey; onBack: () => void
           <span className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
             <Icon className="w-5 h-5" />
           </span>
-          <h1 className="text-2xl font-extrabold">{p.title}</h1>
+          <h1 className="text-2xl font-bold">{p.title}</h1>
         </div>
-        <div className="space-y-3">
+        <div className="divide-y divide-border">
           {p.content.map((section) => (
-            <section key={section.heading} className="bg-card border border-border rounded-2xl p-4 space-y-1.5">
-              <h2 className="text-[15px] font-bold">{section.heading}</h2>
-              <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</p>
+            <section key={section.heading} className="py-5 first:pt-0 space-y-1.5">
+              <h2 className="text-base font-semibold">{section.heading}</h2>
+              <p className="text-[15px] text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</p>
             </section>
           ))}
         </div>
       </main>
-      <footer className="border-t border-border px-5 py-4 text-xs text-muted-foreground/70 text-center">
+      <footer className="border-t border-border px-5 py-4 text-xs text-muted-foreground text-center">
         © {new Date().getFullYear()} {SITE}
       </footer>
     </div>
