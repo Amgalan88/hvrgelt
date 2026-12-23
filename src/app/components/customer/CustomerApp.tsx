@@ -582,10 +582,25 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
     return true;
   };
 
+  // Захиалга илгээж чадаагүй бол шалтгааныг дэлгэцэд харуулна
+  const [orderError, setOrderError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!orderError) return;
+    const t = setTimeout(() => setOrderError(null), 8000);
+    return () => clearTimeout(t);
+  }, [orderError]);
+  function showOrderError(err: unknown) {
+    console.error("order", err);
+    const msg = (err as { message?: string } | null)?.message ?? "";
+    // Серверийн дүрмийн монгол тайлбарыг шууд, техник алдааг ерөнхийд нь
+    setOrderError(/[а-яөү]/i.test(msg) ? msg : "Захиалга илгээж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.");
+  }
+
   async function handleConfirm() {
     if (blockIfUnverified()) return;
     if (placing || (quote && routeLoading)) return;
     setPlacing(true);
+    setOrderError(null);
     try {
       if (await blockedBeforeLaunch()) return;
       const id = await onAddOrder({
@@ -615,6 +630,8 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
       setFormStep(0);
       setCargo({ fragile: false, urgent: false });
       setBasket([]); setBasketPartnerId(null);
+    } catch (err) {
+      showOrderError(err);
     } finally {
       setPlacing(false);
     }
@@ -625,6 +642,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
     if (blockIfUnverified()) return;
     if (placingId) return;
     setPlacingId(qo.id);
+    setOrderError(null);
     try {
       if (await blockedBeforeLaunch()) return;
       const id = await onAddOrder({
@@ -638,6 +656,8 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
       });
       setMyOrderId(id);
       setOrderStep("tracking");
+    } catch (err) {
+      showOrderError(err);
     } finally {
       setPlacingId(null);
     }
@@ -1694,6 +1714,18 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
         </motion.div>
       )}
       </AnimatePresence>
+
+      {orderError && (
+        <div
+          role="alert"
+          className="fixed z-[120] inset-x-4 top-[max(1rem,env(safe-area-inset-top))] mx-auto max-w-sm bg-card border border-destructive/40 rounded-2xl shadow-lg pl-4 pr-2 py-2 flex items-center gap-2"
+        >
+          <p className="flex-1 text-sm font-medium text-destructive">{orderError}</p>
+          <button type="button" onClick={() => setOrderError(null)} aria-label="Хаах" className="shrink-0 w-11 h-11 flex items-center justify-center text-muted-foreground hover:text-foreground">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Газрын зураг дээр цэг заах */}
       <AnimatePresence>
