@@ -167,6 +167,8 @@ const QUICK_EMOJIS = ["📦", "🧳", "🛒", "☕", "🏪", "📄", "🎁", "�
 interface CustomerAppProps {
   /** Захиалга авч эхэлсэн эсэх — хаалттай бол "Нээлт тун удахгүй" */
   ordersOpen?: boolean;
+  /** Захиалга нээлттэй эсэхийг серверээс дахин уншина */
+  onCheckOrdersOpen?: () => Promise<boolean>;
   orders: Order[];
   partners: Partner[];
   products: PartnerProduct[];
@@ -334,7 +336,7 @@ function RoutePreview({
   );
 }
 
-export function CustomerApp({ ordersOpen = true, orders, partners, products, bankInfo, courierDocs, courierRating, onAddOrder, tariff, onCancelOrder, onConfirmOrder, onCreatePayment, onCheckPayment, onMarkPaid, testPayments = false, viewAs = false, onRate, onFeedback, myOrderId, setMyOrderId, userName, userId, userPhone, onUpdateAuth, onLogout, phoneVerified = null, onPhoneChanged, phoneUnverified = false, onRequestVerify }: CustomerAppProps) {
+export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, partners, products, bankInfo, courierDocs, courierRating, onAddOrder, tariff, onCancelOrder, onConfirmOrder, onCreatePayment, onCheckPayment, onMarkPaid, testPayments = false, viewAs = false, onRate, onFeedback, myOrderId, setMyOrderId, userName, userId, userPhone, onUpdateAuth, onLogout, phoneVerified = null, onPhoneChanged, phoneUnverified = false, onRequestVerify }: CustomerAppProps) {
   const { savedAddresses, quickOrders, saveQuickOrders, photoUrl } = useUser();
   const { offerUndo } = useUndo();
   const [helpOpen, setHelpOpen] = useFirstVisitHelp("customer");
@@ -572,17 +574,20 @@ export function CustomerApp({ ordersOpen = true, orders, partners, products, ban
   // Нээлтийн өмнө: бүртгүүлж, апп-ыг үзэж болно — захиалга илгээхэд мэдэгдэнэ.
   // Супер админ role-оор үзэж байвал туршиж болно.
   const [soonOpen, setSoonOpen] = useState(false);
-  const blockedBeforeLaunch = () => {
+  // Апп нээлттэй байх хооронд захиалга нээгдсэн байж болох тул хаахын өмнө серверээс дахин асууна.
+  const blockedBeforeLaunch = async () => {
     if (ordersOpen || viewAs) return false;
+    if (await onCheckOrdersOpen?.()) return false;
     setSoonOpen(true);
     return true;
   };
 
   async function handleConfirm() {
     if (blockIfUnverified()) return;
-    if (placing || (quote && routeLoading) || blockedBeforeLaunch()) return;
+    if (placing || (quote && routeLoading)) return;
     setPlacing(true);
     try {
+      if (await blockedBeforeLaunch()) return;
       const id = await onAddOrder({
         fromAddress: fromAddr, toAddress: toAddr,
         fromDetail: fromDetail || fromAddr, toDetail: toDetail || toAddr,
@@ -618,9 +623,10 @@ export function CustomerApp({ ordersOpen = true, orders, partners, products, ban
   // One-tap order from a saved quick-order shortcut
   async function placeQuickOrder(qo: QuickOrder) {
     if (blockIfUnverified()) return;
-    if (placingId || blockedBeforeLaunch()) return;
+    if (placingId) return;
     setPlacingId(qo.id);
     try {
+      if (await blockedBeforeLaunch()) return;
       const id = await onAddOrder({
         fromAddress: qo.fromAddress, toAddress: qo.toAddress,
         fromDetail: qo.fromDetail || qo.fromAddress,
