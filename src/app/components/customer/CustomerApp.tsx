@@ -816,14 +816,14 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
         <div className="max-w-sm md:max-w-none mx-auto h-14 px-4 md:px-6 flex items-center justify-between">
           <div className="md:hidden">{tab === "order" ? <Logo size="sm" /> : <p className="text-[17px] font-bold">{TAB_TITLE[tab]}</p>}</div>
           <div className="hidden md:block"><Logo size="sm" /></div>
-          {/* Компьютер: цэс дээд мөрөнд (утсан дээр доод цэс) */}
+          {/* Компьютер: цэс дээд мөрөнд (утсан дээр доод цэс). Таблет дээр Профайл нь баруун талын зургаар нээгдэнэ */}
           <nav aria-label="Үндсэн цэс" className="hidden md:flex items-center gap-1 ml-auto mr-3">
             {([["order", "Нүүр"], ["places", "Газрууд"], ["history", "Захиалгууд"], ["settings", "Профайл"]] as [AppTab, string][]).map(([key, label]) => (
               <button
                 key={key}
                 onClick={() => setAppTab(key)}
                 aria-current={tab === key ? "page" : undefined}
-                className={`h-10 px-3.5 rounded-full text-sm font-semibold inline-flex items-center gap-1.5 transition-colors ${tab === key ? "bg-primary/12 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-secondary"}`}
+                className={`h-10 px-2.5 lg:px-3.5 rounded-full text-sm font-semibold items-center gap-1.5 transition-colors ${key === "settings" ? "hidden lg:inline-flex" : "inline-flex"} ${tab === key ? "bg-primary/12 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-secondary"}`}
               >
                 {label}
                 {key === "history" && activeCount > 0 && (

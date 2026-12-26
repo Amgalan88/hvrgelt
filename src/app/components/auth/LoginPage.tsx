@@ -307,7 +307,7 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
       <Shell
         back={{ label: "Буцах", onClick: toPhone }}
         title="Нэвтрэх"
-        intro={legacy ? `${method === "pin" ? "PIN код" : "Pattern"}-оо сүүлийн удаа оруулна уу. Дараа нь нууц үгээр солино.` : undefined}
+        intro={legacy ? `${method === "pin" ? "PIN кодоо" : "Pattern-аа"} сүүлийн удаа оруулна уу. Дараа нь нууц үгээр солино.` : undefined}
       >
         <form onSubmit={onSubmit(() => submitPassword())} className="space-y-4">
           <PhoneRow phone={clean} onChange={toPhone} />

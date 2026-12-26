@@ -1,4 +1,4 @@
-// Тестэд: санах ойд ажиллах жижиг PostgREST (eq, is, not, gte, limit, upsert).
+// Тестэд: санах ойд ажиллах жижиг PostgREST (eq, in, is, not, gte, upsert).
 import { createServer } from "node:http";
 
 export type Tables = Record<string, Record<string, unknown>[]>;
@@ -27,6 +27,7 @@ export async function fakePostgrest(tables: Tables) {
         if (v === "is.null") return r[k] == null;
         if (v === "not.is.null") return r[k] != null;
         if (v.startsWith("gte.")) return String(r[k]) >= v.slice(4);
+        if (v.startsWith("in.(")) return v.slice(4, -1).split(",").map((x) => x.replace(/^"|"$/g, "")).includes(String(r[k]));
         throw new Error(`filter ${k}=${v}`);
       });
     const one = String(req.headers.accept).includes("pgrst.object");
