@@ -41,18 +41,15 @@ interface UserContextValue {
   replaceAddresses: (list: SavedAddress[]) => void;
   quickOrders: QuickOrder[];
   saveQuickOrders: (list: QuickOrder[]) => void;
-  /** PIN түгжээг шийдэхэд хэрэглэнэ: ok | missing (бүртгэл устсан) | error (сүлжээ) */
+  /** ok | missing (бүртгэл устсан) | error (сүлжээ) */
   loadCustomer: (customerId: string) => Promise<CustomerLoad>;
   clearCustomer: () => void;
-  pin: string | null;
-  setPin: (pin: string | null) => void;
-  pattern: string | null;
-  setPattern: (p: string | null) => void;
+  /** Нэвтрэх арга (customers.auth_method): pass, эсвэл хуучин pin/pattern */
+  authMethod: string;
+  setAuthMethod: (m: string) => void;
 }
 
 const ACCENT_KEY = "hvrgelt_accent";
-/** pin/pattern-д жинхэнэ утгын оронд "тохируулсан" гэсэн тэмдэг */
-export const LOCK_SET = "•";
 const THEME_KEY = "hvrgelt_theme";
 const ACCENT_COLORS: AccentColor[] = ["orange", "blue", "green", "violet"];
 
@@ -75,8 +72,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const [photoUrl, setPhotoState] = useState<string | null>(null);
   const [quickOrders, setQuickOrders] = useState<QuickOrder[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(null);
-  const [pin, setPin] = useState<string | null>(null);
-  const [pattern, setPattern] = useState<string | null>(null);
+  const [authMethod, setAuthMethod] = useState("pass");
 
   useEffect(() => {
     const root = document.documentElement;
@@ -116,7 +112,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       .select("addresses, quick_orders, auth_method")
       .eq("id", cid)
       .single();
-    // Сүлжээний алдаа гарвал хадгалсан хаяг/PIN-ийг хоослохгүй, дараагийн
+    // Сүлжээний алдаа гарвал хадгалсан хаягийг хоослохгүй, дараагийн
     // амжилттай ачаалалт хүртэл өмнөх утгыг хэвээр үлдээнэ.
     if (error) {
       // PGRST116 = мөр олдсонгүй (бүртгэл устсан) — сүлжээний алдаанаас ялгана
@@ -129,9 +125,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     supabase.from("customers").select("photo_url").eq("id", cid).single()
       .then(({ data: ph, error: phErr }) => { if (!phErr) setPhotoState((ph?.photo_url as string) || null); });
     setQuickOrders((data?.quick_orders as QuickOrder[]) ?? []);
-    // Түгжээ тохируулсан эсэхийг л мэднэ (утгыг сервер шалгана — App.unlock)
-    if (data?.auth_method === "pin") { setPin(LOCK_SET); setPattern(null); }
-    else if (data?.auth_method === "pattern") { setPattern(LOCK_SET); setPin(null); }
+    setAuthMethod((data?.auth_method as string) ?? "pass");
     return "ok";
   }, []);
 
@@ -148,8 +142,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     setPhotoState(null);
     setSavedAddresses([]);
     setQuickOrders([]);
-    setPin(null);
-    setPattern(null);
+    setAuthMethod("pass");
   }, []);
 
   // Persist the full address list to the DB
@@ -181,7 +174,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <UserContext.Provider value={{ theme, toggleTheme, accentColor, setAccentColor, photoUrl, setPhotoUrl, savedAddresses, addAddress, updateAddress, removeAddress, replaceAddresses, quickOrders, saveQuickOrders, loadCustomer, clearCustomer, pin, setPin, pattern, setPattern }}>
+    <UserContext.Provider value={{ theme, toggleTheme, accentColor, setAccentColor, photoUrl, setPhotoUrl, savedAddresses, addAddress, updateAddress, removeAddress, replaceAddresses, quickOrders, saveQuickOrders, loadCustomer, clearCustomer, authMethod, setAuthMethod }}>
       {children}
     </UserContext.Provider>
   );

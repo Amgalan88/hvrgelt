@@ -280,9 +280,12 @@ export function PhoneManage({
   phone,
   verified,
   onChanged,
+  bare = false,
 }: {
   phone: string;
   verified: boolean | null;
+  /** Өөр картын дотор — өөрийн хүрээгүй */
+  bare?: boolean;
   onChanged: (phone: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -308,7 +311,7 @@ export function PhoneManage({
   }
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
+    <div className={`space-y-3 ${bare ? "" : "bg-card border border-border rounded-2xl p-4"}`}>
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold tabular">{phone}</p>

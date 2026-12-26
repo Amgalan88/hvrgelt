@@ -1,3 +1,4 @@
+import { PASSWORD_MIN } from "../../../../server/password";
 import { StatStrip } from "../shared/StatStrip";
 import { AnimatePresence } from "motion/react";
 import { LocationPicker } from "../customer/LocationPicker";
@@ -104,6 +105,7 @@ function OperatorModal({ initial, onSave, onClose }: {
   // Засахдаа хоосон үлдээвэл нууц үг өөрчлөгдөхгүй (хадгалсан утга шифрлэгдсэн)
   const [password, setPassword] = useState("");
   const editing = !!initial?.id;
+  const passwordOk = password ? password.length >= PASSWORD_MIN : editing;
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [showPass, setShowPass] = useState(false);
 
@@ -111,7 +113,7 @@ function OperatorModal({ initial, onSave, onClose }: {
     <Modal title={initial?.id ? "Оператор засах" : "Оператор нэмэх"} onClose={onClose}>
       <Field label="Овог нэр"><Input value={name} onChange={setName} placeholder="Д. Дэлгэрмаа" /></Field>
       <Field label="Нэвтрэх нэр (username)"><Input value={username} onChange={setUsername} placeholder="delgermaa" /></Field>
-      <Field label={editing ? "Шинэ нэг удаагийн нууц үг (солих бол)" : "Нэг удаагийн нууц үг"}>
+      <Field label={editing ? `Шинэ нэг удаагийн нууц үг (солих бол, ${PASSWORD_MIN}+ тэмдэгт)` : `Нэг удаагийн нууц үг (${PASSWORD_MIN}+ тэмдэгт)`}>
         <div className="relative">
           <Input value={password} onChange={setPassword} placeholder="••••••••" type={showPass ? "text" : "password"} />
           <button onClick={() => setShowPass(!showPass)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -123,8 +125,8 @@ function OperatorModal({ initial, onSave, onClose }: {
       <div className="flex gap-2 pt-2">
         <button onClick={onClose} className="flex-1 border border-border py-2.5 rounded-xl text-sm hover:border-primary/30 transition-colors">Болих</button>
         <button
-          onClick={() => { if (name && username && (password || editing) && phone) { onSave({ name, username, password, phone }); onClose(); } }}
-          disabled={!name || !username || (!password && !editing) || !phone}
+          onClick={() => { if (name && username && passwordOk && phone) { onSave({ name, username, password, phone }); onClose(); } }}
+          disabled={!name || !username || !passwordOk || !phone}
           className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm disabled:opacity-40 hover:bg-primary/90 transition-colors"
           style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
         >
@@ -145,6 +147,7 @@ function CourierModal({ initial, onSave, onClose }: {
   const [username, setUsername] = useState(initial?.username ?? "");
   const [password, setPassword] = useState("");
   const editing = !!initial?.id;
+  const passwordOk = password ? password.length >= PASSWORD_MIN : editing;
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [vehicle, setVehicle] = useState<Vehicle>(initial?.vehicle ?? "мотоцикл");
   const [showPass, setShowPass] = useState(false);
@@ -153,7 +156,7 @@ function CourierModal({ initial, onSave, onClose }: {
     <Modal title={initial?.id ? "Хүргэгч засах" : "Хүргэгч нэмэх"} onClose={onClose}>
       <Field label="Овог нэр"><Input value={name} onChange={setName} placeholder="Б. Мөнхбат" /></Field>
       <Field label="Нэвтрэх нэр (username)"><Input value={username} onChange={setUsername} placeholder="munkh" /></Field>
-      <Field label={editing ? "Шинэ нэг удаагийн нууц үг (солих бол)" : "Нэг удаагийн нууц үг"}>
+      <Field label={editing ? `Шинэ нэг удаагийн нууц үг (солих бол, ${PASSWORD_MIN}+ тэмдэгт)` : `Нэг удаагийн нууц үг (${PASSWORD_MIN}+ тэмдэгт)`}>
         <div className="relative">
           <Input value={password} onChange={setPassword} placeholder="••••••••" type={showPass ? "text" : "password"} />
           <button onClick={() => setShowPass(!showPass)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -175,8 +178,8 @@ function CourierModal({ initial, onSave, onClose }: {
       <div className="flex gap-2 pt-2">
         <button onClick={onClose} className="flex-1 border border-border py-2.5 rounded-xl text-sm hover:border-primary/30 transition-colors">Болих</button>
         <button
-          onClick={() => { if (name && username && (password || editing) && phone) { onSave({ name, username, password, phone, vehicle }); onClose(); } }}
-          disabled={!name || !username || (!password && !editing) || !phone}
+          onClick={() => { if (name && username && passwordOk && phone) { onSave({ name, username, password, phone, vehicle }); onClose(); } }}
+          disabled={!name || !username || !passwordOk || !phone}
           className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm disabled:opacity-40 hover:bg-primary/90 transition-colors"
           style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
         >
@@ -200,15 +203,15 @@ function ConfirmDelete({ name, onConfirm, onClose }: { name: string; onConfirm: 
   );
 }
 
-// ── Confirm reset PIN/Pattern modal ─────────────────────────────────
+// ── Нууц үг цэвэрлэх ─────────────────────────────────
 function ConfirmReset({ name, onConfirm, onClose }: { name: string; onConfirm: () => void; onClose: () => void }) {
   return (
-    <Modal title="PIN/Pattern цэвэрлэх" onClose={onClose}>
+    <Modal title="Нууц үг цэвэрлэх" onClose={onClose}>
       <p className="text-sm text-muted-foreground">
-        <span className="text-foreground font-medium">{name}</span>-ийн PIN/Pattern-г цэвэрлэх үү?
-        Дараагийн нэвтрэлт дээр шинэ PIN эсвэл Pattern тохируулах хүсэлт гарна.
+        <span className="text-foreground font-medium">{name}</span>-ийн нууц үгийг цэвэрлэх үү?
+        Бүх төхөөрөмжөөс гарна. Дараагийн удаа дугаараа SMS-ээр баталгаажуулаад шинэ нууц үг тохируулна.
       </p>
-      <p className="text-xs text-amber-400">Утсаар холбогдож хэрэглэгчийг баталгаажуулсны дараа л энэ товчийг дарна уу.</p>
+      <p className="text-xs text-muted-foreground">Нууц үгээ мартсан хүн нэвтрэх хуудасны «Мартсан уу?» товчоор өөрөө сэргээж чадна.</p>
       <div className="flex gap-2 pt-2">
         <button onClick={onClose} className="flex-1 border border-border py-2.5 rounded-xl text-sm">Болих</button>
         <button onClick={() => { onConfirm(); onClose(); }} className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm hover:bg-primary/90 transition-colors">Цэвэрлэх</button>
@@ -315,7 +318,7 @@ function PartnerModal({ initial, onSave, onClose }: {
 
 /**
  * Партнёрын нэвтрэх эрх — газар өөрөө бараагаа оруулахын тулд утас +
- * нууц үг шаардлагатай. Эхний нэвтрэлт дээр PIN/Pattern-аа тохируулна.
+ * нууц үг шаардлагатай.
  */
 function PartnerAccess({
   partner,
@@ -327,11 +330,12 @@ function PartnerAccess({
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState(partner.phone ?? "");
   const [pass, setPass] = useState("");
+  const passTooShort = !!pass.trim() && pass.trim().length < PASSWORD_MIN;
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
 
   async function save() {
-    if (saving || phone.trim().length < 8) return;
+    if (saving || phone.trim().length < 8 || passTooShort) return;
     setSaving(true);
     try {
       await onSave(partner.id, { phone: phone.trim(), authKey: pass.trim() || undefined });
@@ -367,13 +371,13 @@ function PartnerAccess({
             <input
               value={pass}
               onChange={(e) => setPass(e.target.value)}
-              placeholder="Нууц үг"
+              placeholder={`Нууц үг (${PASSWORD_MIN}+ тэмдэгт)`}
               className="flex-1 bg-input-background border border-border rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-primary/50"
             />
           </div>
           <button
             onClick={save}
-            disabled={saving || phone.trim().length < 8}
+            disabled={saving || phone.trim().length < 8 || passTooShort}
             className="w-full bg-primary text-white py-2 rounded-lg text-xs disabled:opacity-40 hover:bg-primary/90 transition-colors"
           >
             {done ? "Хадгалагдлаа ✓" : "Хадгалах"}
@@ -536,7 +540,7 @@ export function SuperadminApp({
                 {/* Credentials row */}
                 <div className="flex gap-4 px-4 py-2 bg-secondary/30 border-t border-border text-xs text-muted-foreground font-mono">
                   <span>user: <span className="text-foreground">{op.username}</span></span>
-                  <span>нэвтрэлт: <span className="text-foreground">{op.authMethod === "password" ? "нэг удаагийн нууц үг (анх нэвтрээгүй)" : op.authMethod === "pattern" ? "Pattern" : "PIN"}</span></span>
+                  <span>нэвтрэлт: <span className="text-foreground">{op.authMethod === "password" ? "нэг удаагийн нууц үг (анх нэвтрээгүй)" : op.authMethod === "pass" ? "нууц үг" : "хуучин PIN/pattern"}</span></span>
                 </div>
               </div>
             ))}
@@ -692,7 +696,7 @@ export function SuperadminApp({
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-medium">{cu.name}</p>
                         <span className={`text-xs px-1.5 py-0.5 rounded-full border ${cu.authMethod === "reset" ? "bg-amber-500/15 text-amber-400 border-amber-500/30" : "bg-secondary text-muted-foreground border-border"}`}>
-                          {cu.authMethod === "pin" ? "PIN" : cu.authMethod === "pattern" ? "Pattern" : "Шинээр тохируулна"}
+                          {cu.authMethod === "pass" ? "Нууц үг" : cu.authMethod === "reset" ? "Шинээр тохируулна" : "Хуучин PIN/pattern"}
                         </span>
                       </div>
                       <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
@@ -705,7 +709,7 @@ export function SuperadminApp({
                       onClick={() => setModal({ type: "reset-customer", id: cu.id, name: cu.name })}
                       disabled={cu.authMethod === "reset"}
                       className="flex items-center gap-1.5 shrink-0 text-xs border border-border px-2.5 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors disabled:opacity-40"
-                      title="PIN/Pattern цэвэрлэх"
+                      title="Нууц үг цэвэрлэх"
                     >
                       <KeyRound className="w-3.5 h-3.5" /> Цэвэрлэх
                     </button>

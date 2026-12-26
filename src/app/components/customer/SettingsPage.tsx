@@ -1,12 +1,13 @@
 import { useUndo } from "../shared/Undo";
 import { storePhoto } from "../../lib/photo";
-import { authLogin } from "../../lib/authApi";
+import { authChange } from "../../lib/authApi";
+import { passwordProblem } from "../../../../server/password";
 import { PhoneManage } from "../auth/PhoneVerify";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Home, Briefcase, MapPin, Plus, Trash2, Pencil, Moon, Sun, X, Lock, Bell, BellOff, CheckCircle, Phone, Camera } from "lucide-react";
 import { PHONES, WORK_HOURS } from "../../lib/contact";
 import { useUser, type SavedAddress, type AccentColor } from "../shared/UserContext";
-import { PinPad } from "../shared/PinPad";
+import { PasswordField } from "../shared/PasswordField";
 import { PatternLock } from "../shared/PatternLock";
 import { pushConfigured, pushSupported, notificationPermission, subscribeToPush, unsubscribeFromPush, isSubscribed } from "../../lib/push";
 
@@ -73,20 +74,20 @@ function AddAddressModal({ initial, onClose, onSave }: AddAddressModalProps) {
             />
           </div>
           <div>
-            <label className="text-xs text-muted-foreground block mb-1">Дүүрэг, хороо</label>
+            <label className="text-xs text-muted-foreground block mb-1">Хаяг</label>
             <input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="Баянзүрх дүүрэг, 3-р хороо"
+              placeholder="Шинэ Дархан, 5-р хороолол"
               className="w-full bg-input-background border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary/50 transition-colors"
             />
           </div>
           <div>
-            <label className="text-xs text-muted-foreground block mb-1">Дэлгэрэнгүй хаяг</label>
+            <label className="text-xs text-muted-foreground block mb-1">Дэлгэрэнгүй (заавал биш)</label>
             <input
               value={detail}
               onChange={(e) => setDetail(e.target.value)}
-              placeholder="Гудамж, байр, тоот..."
+              placeholder="Байр, орц, давхар, тоот"
               className="w-full bg-input-background border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary/50 transition-colors"
             />
           </div>
@@ -110,31 +111,74 @@ function AddAddressModal({ initial, onClose, onSave }: AddAddressModalProps) {
   );
 }
 
+/** Нууц үг солих. Хуучин PIN/pattern-тэй хүн түүнийгээ нэг удаа оруулж нууц үгээр солино */
+function PasswordModal({ phone, method, onClose, onSaved }: { phone: string; method: string; onClose: () => void; onSaved: () => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const problem = passwordProblem(next, phone);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !current || problem) return;
+    setBusy(true);
+    setError("");
+    const r = await authChange(current, next);
+    setBusy(false);
+    if (r.ok) onSaved();
+    else {
+      setError(r.error ?? "Хадгалж чадсангүй. Дахин оролдоно уу.");
+      if (method === "pattern") setCurrent("");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <form onSubmit={save} role="dialog" aria-modal="true" aria-label="Нууц үг солих" className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 space-y-4 max-h-full overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold">Нууц үг солих</h3>
+          <button type="button" onClick={onClose} aria-label="Хаах" className="w-11 h-11 -m-2.5 flex items-center justify-center text-muted-foreground hover:text-foreground">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <input type="hidden" name="username" autoComplete="username" value={phone} readOnly />
+        {method === "pattern" && !current ? (
+          <PatternLock title="Одоогийн pattern" subtitle="Хуучин pattern-аа нэг удаа зурна уу" error={error || undefined} onComplete={(p) => { setError(""); setCurrent(p); }} />
+        ) : (
+          <>
+            {method !== "pattern" && (
+              <PasswordField label={method === "pin" ? "Одоогийн PIN" : "Одоогийн нууц үг"} pin={method === "pin"} autoFocus value={current} onChange={(v) => { setCurrent(v); setError(""); }} />
+            )}
+            <PasswordField label="Шинэ нууц үг" isNew value={next} onChange={(v) => { setNext(v); setError(""); }} error={next.length >= 8 && problem ? problem : undefined} />
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <button type="submit" disabled={busy || !current || !!problem} className="w-full min-h-12 bg-primary text-primary-foreground rounded-xl font-bold disabled:opacity-40 hover:bg-primary/90 transition-colors">
+              {busy ? "Хадгалж байна…" : "Хадгалах"}
+            </button>
+          </>
+        )}
+      </form>
+    </div>
+  );
+}
+
 interface SettingsPageProps {
   userId: string;
   userName: string;
   userPhone: string;
-  onUpdateAuth: (authMethod: "pin" | "pattern", authKey: string) => void;
   onLogout: () => void;
   phoneVerified?: boolean | null;
   onPhoneChanged?: (phone: string) => void;
 }
 
-type LockFlow =
-  | "verify"
-  | "pin-new" | "pin-confirm"
-  | "pattern-new" | "pattern-confirm"
-  | null;
-
-export function SettingsPage({ userId, userName, userPhone, onUpdateAuth, onLogout, phoneVerified = null, onPhoneChanged }: SettingsPageProps) {
-  const { photoUrl, setPhotoUrl, theme, toggleTheme, accentColor, setAccentColor, savedAddresses, addAddress, updateAddress, removeAddress, replaceAddresses, pin, setPin, pattern, setPattern } = useUser();
+export function SettingsPage({ userId, userName, userPhone, onLogout, phoneVerified = null, onPhoneChanged }: SettingsPageProps) {
+  const { photoUrl, setPhotoUrl, theme, toggleTheme, accentColor, setAccentColor, savedAddresses, addAddress, updateAddress, removeAddress, replaceAddresses, authMethod, setAuthMethod } = useUser();
   const { offerUndo } = useUndo();
   const [showAdd, setShowAdd] = useState(false);
   const [editAddr, setEditAddr] = useState<SavedAddress | null>(null);
-  const [lockFlow, setLockFlow] = useState<LockFlow>(null);
-  const [pending, setPending] = useState("");
-  const [lockError, setLockError] = useState("");
-  const [target, setTarget] = useState<"pin" | "pattern">("pin");
+  const legacy = authMethod === "pin" || authMethod === "pattern";
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [passwordSaved, setPasswordSaved] = useState(false);
 
   // ── Профайл зураг ─────────────────────────────────────────────────
   const photoInput = useRef<HTMLInputElement>(null);
@@ -182,25 +226,13 @@ export function SettingsPage({ userId, userName, userPhone, onUpdateAuth, onLogo
     }
   }
 
-  /** Одоогийн PIN/Pattern-ийг серверээр шалгаад шинийг оруулах руу шилжинэ */
-  async function verifyCurrent(entered: string, wrongMsg: string) {
-    const r = await authLogin(userPhone, entered);
-    if (r.ok) { setLockError(""); setLockFlow(target === "pin" ? "pin-new" : "pattern-new"); }
-    else setLockError(r.status === 401 ? wrongMsg : r.error ?? wrongMsg);
-  }
-
-  // alias for backward compat
-  const pinFlow = lockFlow;
-  const setPinFlow = setLockFlow;
-  const pendingPin = pending;
-  const setPendingPin = setPending;
-  const pinError = lockError;
-  const setPinError = setLockError;
+  const managesPhone = !!onPhoneChanged && phoneVerified !== null;
 
   return (
     <div className="space-y-5 pb-4">
       {/* Profile card */}
-      <div className="bg-card border border-border rounded-2xl p-5 flex items-center gap-4">
+      <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+       <div className="flex items-center gap-4">
         {/* Профайл зураг — дарж солино */}
         <button
           onClick={() => photoInput.current?.click()}
@@ -228,7 +260,7 @@ export function SettingsPage({ userId, userName, userPhone, onUpdateAuth, onLogo
         />
         <div className="flex-1 min-w-0">
           <p className="font-bold" style={{ fontFamily: "var(--font-display)" }}>{userName}</p>
-          <p className="text-sm text-muted-foreground">{userPhone}</p>
+          {!managesPhone && <p className="text-sm text-muted-foreground">{userPhone}</p>}
         </div>
         <button
           onClick={() => photoInput.current?.click()}
@@ -236,101 +268,14 @@ export function SettingsPage({ userId, userName, userPhone, onUpdateAuth, onLogo
         >
           {photoUrl ? "Зураг солих" : "Зураг оруулах"}
         </button>
+       </div>
+       {photoError && <p className="text-xs text-destructive">{photoError}</p>}
+       {managesPhone && (
+         <div className="border-t border-border pt-3">
+           <PhoneManage bare phone={userPhone} verified={phoneVerified} onChanged={onPhoneChanged!} />
+         </div>
+       )}
       </div>
-
-      {photoError && <p className="text-xs text-destructive -mt-3 px-1">{photoError}</p>}
-
-      {onPhoneChanged && (
-        <PhoneManage phone={userPhone} verified={phoneVerified} onChanged={onPhoneChanged} />
-      )}
-
-      {/* Appearance */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-border">
-          <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: "0.7rem" }}>Харагдац</p>
-        </div>
-        <div className="px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {theme === "dark" ? <Moon className="w-5 h-5 text-blue-400" /> : <Sun className="w-5 h-5 text-amber-400" />}
-            <div>
-              {/* Шилжүүлэгч асаалттай = харанхуй горим. Нэр нь үргэлж ижил байж төлөв нь ойлгомжтой */}
-              <p className="text-sm font-medium">Харанхуй горим</p>
-              <p className="text-xs text-muted-foreground">{theme === "dark" ? "Асаалттай" : "Унтраалттай — цайвар дэвсгэр"}</p>
-            </div>
-          </div>
-          <button
-            onClick={toggleTheme}
-            role="switch"
-            aria-checked={theme === "dark"}
-            aria-label="Харанхуй горим"
-            className={`w-12 h-6 rounded-full border transition-all relative ${theme === "dark" ? "bg-primary border-primary" : "bg-secondary border-border"}`}
-          >
-            <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform absolute top-0.5 ${theme === "dark" ? "translate-x-6" : "translate-x-0.5"}`} />
-          </button>
-        </div>
-        <div className="px-4 py-3 border-t border-border">
-          <p className="text-sm font-medium mb-2.5">Өнгөний загвар</p>
-          <div className="flex gap-3">
-            {ACCENT_SWATCHES.map((s) => (
-              <button
-                key={s.key}
-                onClick={() => setAccentColor(s.key)}
-                title={s.label}
-                className="flex flex-col items-center gap-1.5"
-              >
-                <span
-                  className="w-9 h-9 rounded-full flex items-center justify-center transition-all"
-                  style={{ backgroundColor: s.color, boxShadow: accentColor === s.key ? `0 0 0 2px var(--card), 0 0 0 4px ${s.color}` : "none" }}
-                >
-                  {accentColor === s.key && <CheckCircle className="w-4 h-4 text-white" />}
-                </span>
-                <span className="text-xs text-muted-foreground">{s.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Push мэдэгдэл */}
-      {pushConfigured() && (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-border">
-            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: "0.7rem" }}>Мэдэгдэл</p>
-          </div>
-          {!pushSupported() ? (
-            <div className="px-4 py-3 flex items-center gap-3 text-muted-foreground">
-              <BellOff className="w-5 h-5" />
-              <p className="text-sm">Энэ browser push мэдэгдэл дэмждэггүй</p>
-            </div>
-          ) : notificationPermission() === "denied" ? (
-            <div className="px-4 py-3 flex items-center gap-3 text-muted-foreground">
-              <BellOff className="w-5 h-5" />
-              <div>
-                <p className="text-sm">Мэдэгдэл хориглогдсон байна</p>
-                <p className="text-xs mt-0.5">Browser-ийн сайтын тохиргооноос зөвшөөрнө үү</p>
-              </div>
-            </div>
-          ) : (
-            <div className="px-4 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {notifOn ? <Bell className="w-5 h-5 text-primary" /> : <BellOff className="w-5 h-5 text-muted-foreground" />}
-                <div>
-                  <p className="text-sm font-medium">Захиалгын мэдэгдэл</p>
-                  <p className="text-xs text-muted-foreground">Статус өөрчлөгдөх бүрд push мэдэгдэл авна</p>
-                </div>
-              </div>
-              <button
-                onClick={handleToggleNotif}
-                disabled={notifBusy}
-                className={`w-12 h-6 rounded-full border transition-all relative disabled:opacity-50 ${notifOn ? "bg-primary border-primary" : "bg-secondary border-border"}`}
-              >
-                <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform absolute top-0.5 ${notifOn ? "translate-x-6" : "translate-x-0.5"}`} />
-              </button>
-            </div>
-          )}
-          {notifError && <p className="text-xs text-destructive px-4 pb-3">{notifError}</p>}
-        </div>
-      )}
 
       {/* Saved addresses */}
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
@@ -393,52 +338,113 @@ export function SettingsPage({ userId, userName, userPhone, onUpdateAuth, onLogo
         </button>
       </div>
 
+      {/* Push мэдэгдэл */}
+      {pushConfigured() && (
+        <div className="bg-card border border-border rounded-2xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-border">
+            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: "0.7rem" }}>Мэдэгдэл</p>
+          </div>
+          {!pushSupported() ? (
+            <div className="px-4 py-3 flex items-center gap-3 text-muted-foreground">
+              <BellOff className="w-5 h-5" />
+              <p className="text-sm">Энэ browser push мэдэгдэл дэмждэггүй</p>
+            </div>
+          ) : notificationPermission() === "denied" ? (
+            <div className="px-4 py-3 flex items-center gap-3 text-muted-foreground">
+              <BellOff className="w-5 h-5" />
+              <div>
+                <p className="text-sm">Мэдэгдэл хориглогдсон байна</p>
+                <p className="text-xs mt-0.5">Browser-ийн сайтын тохиргооноос зөвшөөрнө үү</p>
+              </div>
+            </div>
+          ) : (
+            <div className="px-4 py-3 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                {notifOn ? <Bell className="w-5 h-5 text-primary" /> : <BellOff className="w-5 h-5 text-muted-foreground" />}
+                <div>
+                  <p className="text-sm font-medium">Захиалгын мэдэгдэл</p>
+                  <p className="text-xs text-muted-foreground">Статус өөрчлөгдөх бүрд push мэдэгдэл авна</p>
+                </div>
+              </div>
+              <button
+                onClick={handleToggleNotif}
+                disabled={notifBusy}
+                className={`w-12 h-6 rounded-full border transition-all relative disabled:opacity-50 ${notifOn ? "bg-primary border-primary" : "bg-secondary border-border"}`}
+              >
+                <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform absolute top-0.5 ${notifOn ? "translate-x-6" : "translate-x-0.5"}`} />
+              </button>
+            </div>
+          )}
+          {notifError && <p className="text-xs text-destructive px-4 pb-3">{notifError}</p>}
+        </div>
+      )}
+
+      {/* Appearance */}
+      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+        <div className="px-4 py-3 border-b border-border">
+          <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: "0.7rem" }}>Харагдац</p>
+        </div>
+        <div className="px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {theme === "dark" ? <Moon className="w-5 h-5 text-blue-400" /> : <Sun className="w-5 h-5 text-amber-400" />}
+            <div>
+              {/* Шилжүүлэгч асаалттай = харанхуй горим. Нэр нь үргэлж ижил байж төлөв нь ойлгомжтой */}
+              <p className="text-sm font-medium">Харанхуй горим</p>
+              <p className="text-xs text-muted-foreground">{theme === "dark" ? "Асаалттай" : "Унтраалттай — цайвар дэвсгэр"}</p>
+            </div>
+          </div>
+          <button
+            onClick={toggleTheme}
+            role="switch"
+            aria-checked={theme === "dark"}
+            aria-label="Харанхуй горим"
+            className={`w-12 h-6 rounded-full border transition-all relative ${theme === "dark" ? "bg-primary border-primary" : "bg-secondary border-border"}`}
+          >
+            <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform absolute top-0.5 ${theme === "dark" ? "translate-x-6" : "translate-x-0.5"}`} />
+          </button>
+        </div>
+        <div className="px-4 py-3 border-t border-border">
+          <p className="text-sm font-medium mb-2.5">Өнгөний загвар</p>
+          <div className="flex gap-3">
+            {ACCENT_SWATCHES.map((s) => (
+              <button
+                key={s.key}
+                onClick={() => setAccentColor(s.key)}
+                title={s.label}
+                className="flex flex-col items-center gap-1.5"
+              >
+                <span
+                  className="w-9 h-9 rounded-full flex items-center justify-center transition-all"
+                  style={{ backgroundColor: s.color, boxShadow: accentColor === s.key ? `0 0 0 2px var(--card), 0 0 0 4px ${s.color}` : "none" }}
+                >
+                  {accentColor === s.key && <CheckCircle className="w-4 h-4 text-white" />}
+                </span>
+                <span className="text-xs text-muted-foreground">{s.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Security */}
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
         <div className="px-4 py-3 border-b border-border">
           <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: "0.7rem" }}>Аюулгүй байдал</p>
         </div>
-
-        {/* PIN */}
         <button
-          onClick={() => { setLockError(""); setTarget("pin"); setLockFlow((pin || pattern) ? "verify" : "pin-new"); }}
-          className="w-full flex items-center justify-between px-4 py-3.5 border-b border-border hover:bg-secondary/30 transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${pin ? "bg-primary/15 border-primary/30" : "bg-secondary border-border"}`}>
-              <Lock className={`w-4 h-4 ${pin ? "text-primary" : "text-muted-foreground"}`} />
-            </div>
-            <div className="text-left">
-              <p className="text-sm font-medium">PIN код</p>
-              <p className="text-xs text-muted-foreground">{pin ? "Тохируулагдсан ✓" : "Тохируулаагүй"}</p>
-            </div>
-          </div>
-          <span className={`text-xs px-2.5 py-1 rounded-full border ${pin ? "bg-primary/15 border-primary/30 text-primary" : "bg-secondary border-border text-muted-foreground"}`}>
-            {pin ? "Идэвхтэй" : "Тохируулах"}
-          </span>
-        </button>
-
-        {/* Pattern */}
-        <button
-          onClick={() => { setLockError(""); setTarget("pattern"); setLockFlow((pin || pattern) ? "verify" : "pattern-new"); }}
+          onClick={() => { setPasswordSaved(false); setPasswordOpen(true); }}
           className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-secondary/30 transition-colors"
         >
-          <div className="flex items-center gap-3">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${pattern ? "bg-primary/15 border-primary/30" : "bg-secondary border-border"}`}>
-              <svg viewBox="0 0 20 20" className={`w-4 h-4 ${pattern ? "text-primary" : "text-muted-foreground"}`} fill="none">
-                {[[3,3],[10,3],[17,3],[3,10],[10,10],[17,10],[3,17],[10,17],[17,17]].map(([cx,cy],i) => (
-                  <circle key={i} cx={cx} cy={cy} r="2" fill="currentColor" />
-                ))}
-              </svg>
-            </div>
-            <div className="text-left">
-              <p className="text-sm font-medium">Pattern зурах</p>
-              <p className="text-xs text-muted-foreground">{pattern ? "Тохируулагдсан ✓" : "Тохируулаагүй"}</p>
-            </div>
-          </div>
-          <span className={`text-xs px-2.5 py-1 rounded-full border ${pattern ? "bg-primary/15 border-primary/30 text-primary" : "bg-secondary border-border text-muted-foreground"}`}>
-            {pattern ? "Идэвхтэй" : "Тохируулах"}
+          <span className="flex items-center gap-3 text-left">
+            <Lock className="w-5 h-5 text-muted-foreground" />
+            <span>
+              <span className="block text-sm font-medium">Нууц үг</span>
+              <span className="block text-xs text-muted-foreground" role="status">
+                {passwordSaved ? "Солигдлоо. Бусад төхөөрөмжөөс гарлаа" : legacy ? "Хуучин PIN/pattern хэвээр байна. Нууц үг тохируулна уу" : "Солиход бусад төхөөрөмжөөс гарна"}
+              </span>
+            </span>
           </span>
+          <span className="text-xs font-semibold text-primary shrink-0 ml-3">{legacy ? "Тохируулах" : "Солих"}</span>
         </button>
       </div>
 
@@ -481,53 +487,15 @@ export function SettingsPage({ userId, userName, userPhone, onUpdateAuth, onLogo
           onSave={(data) => updateAddress(editAddr.id, data)}
         />
       )}
-
-      {/* Lock setup modals */}
-      {lockFlow && (
-        <div className="fixed inset-0 z-50 bg-background flex flex-col items-center justify-center">
-          {/* Verify current credential before switching/changing */}
-          {lockFlow === "verify" && pin && (
-            <PinPad title="Баталгаажуулах" subtitle="Одоогийн PIN кодоо оруулна уу" error={lockError}
-              onComplete={(p) => void verifyCurrent(p, "PIN код буруу байна")}
-              onCancel={() => { setLockFlow(null); setLockError(""); }} />
-          )}
-          {lockFlow === "verify" && !pin && pattern && (
-            <PatternLock title="Баталгаажуулах" subtitle="Одоогийн pattern-аа зурна уу" error={lockError}
-              onComplete={(p) => void verifyCurrent(p, "Pattern буруу байна")}
-              onCancel={() => { setLockFlow(null); setLockError(""); }} />
-          )}
-
-          {/* PIN flows */}
-          {lockFlow === "pin-new" && (
-            <PinPad title="PIN тохируулах" subtitle="4 оронтой PIN код оруулна уу"
-              onComplete={(p) => { setPending(p); setLockFlow("pin-confirm"); setLockError(""); }}
-              onCancel={() => setLockFlow(null)} />
-          )}
-          {lockFlow === "pin-confirm" && (
-            <PinPad title="PIN баталгаажуулах" subtitle="PIN кодоо дахин оруулна уу" error={lockError}
-              onComplete={(p) => {
-                if (p === pending) { setPin(p); setPattern(null); onUpdateAuth("pin", p); setLockFlow(null); setPending(""); }
-                else { setLockError("PIN код таарахгүй байна"); setLockFlow("pin-new"); setPending(""); }
-              }}
-              onCancel={() => { setLockFlow(null); setPending(""); }} />
-          )}
-
-          {/* Pattern flows */}
-          {lockFlow === "pattern-new" && (
-            <PatternLock title="Pattern тохируулах" subtitle="Хүссэн хэлбэрээрээ зурна уу"
-              onComplete={(p) => { setPending(p); setLockFlow("pattern-confirm"); setLockError(""); }}
-              onCancel={() => setLockFlow(null)} />
-          )}
-          {lockFlow === "pattern-confirm" && (
-            <PatternLock title="Pattern баталгаажуулах" subtitle="Мөн адил зурна уу" error={lockError}
-              onComplete={(p) => {
-                if (p === pending) { setPattern(p); setPin(null); onUpdateAuth("pattern", p); setLockFlow(null); setPending(""); }
-                else { setLockError("Pattern таарахгүй байна. Дахин оролдоно уу."); setLockFlow("pattern-new"); setPending(""); }
-              }}
-              onCancel={() => { setLockFlow(null); setPending(""); }} />
-          )}
-        </div>
+      {passwordOpen && (
+        <PasswordModal
+          phone={userPhone}
+          method={authMethod}
+          onClose={() => setPasswordOpen(false)}
+          onSaved={() => { setAuthMethod("pass"); setPasswordOpen(false); setPasswordSaved(true); }}
+        />
       )}
+
     </div>
   );
 }

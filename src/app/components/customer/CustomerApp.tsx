@@ -37,7 +37,7 @@ const MapView = lazy(() => import("../shared/MapView"));
 
 /** Компьютер / таблет (md+) — газрын зураг бүтэн дэлгэцээр, самбар баруун талд */
 const DESKTOP_MQ = "(min-width: 768px)";
-const PANEL_PX = 416 + 24; // самбарын өргөн (26rem) + захын зай
+const PANEL_PX = 480 + 24; // самбарын өргөн (30rem) + захын зай
 function useIsDesktop(): boolean {
   const [desk, setDesk] = useState(() => typeof window !== "undefined" && window.matchMedia(DESKTOP_MQ).matches);
   useEffect(() => {
@@ -195,7 +195,6 @@ interface CustomerAppProps {
   userName: string;
   userId: string;
   userPhone: string;
-  onUpdateAuth: (authMethod: "pin" | "pattern", authKey: string) => void;
   onLogout: () => void;
   /** null = багана хараахан байхгүй, false = баталгаажаагүй */
   phoneVerified?: boolean | null;
@@ -268,8 +267,8 @@ function PriceCard({
 function BottomBar({ children }: { children: ReactNode }) {
   return (
     // Доод цэсний голын "Захиалах" товч 1.25rem дээш цухуйдаг тул түүнээс дээр байрлана
-    <div className="fixed inset-x-0 z-30 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:left-auto md:right-6 md:w-[26rem] md:bottom-[7.75rem] pointer-events-none">
-      <div className="max-w-sm md:max-w-none mx-auto px-4 pt-5 pb-1 bg-gradient-to-t from-background via-background to-transparent pointer-events-auto">
+    <div className="fixed inset-x-0 z-30 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:left-auto md:right-[calc(1.5rem+1px)] md:w-[calc(30rem-2px)] md:bottom-[calc(1.5rem+1px)] md:rounded-b-2xl md:overflow-hidden pointer-events-none">
+      <div className="max-w-sm md:max-w-none mx-auto px-4 md:px-6 pt-5 pb-1 md:pb-5 bg-gradient-to-t from-background via-background to-transparent pointer-events-auto">
         {children}
       </div>
     </div>
@@ -336,7 +335,7 @@ function RoutePreview({
   );
 }
 
-export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, partners, products, bankInfo, courierDocs, courierRating, onAddOrder, tariff, onCancelOrder, onConfirmOrder, onCreatePayment, onCheckPayment, onMarkPaid, testPayments = false, viewAs = false, onRate, onFeedback, myOrderId, setMyOrderId, userName, userId, userPhone, onUpdateAuth, onLogout, phoneVerified = null, onPhoneChanged, phoneUnverified = false, onRequestVerify }: CustomerAppProps) {
+export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, partners, products, bankInfo, courierDocs, courierRating, onAddOrder, tariff, onCancelOrder, onConfirmOrder, onCreatePayment, onCheckPayment, onMarkPaid, testPayments = false, viewAs = false, onRate, onFeedback, myOrderId, setMyOrderId, userName, userId, userPhone, onLogout, phoneVerified = null, onPhoneChanged, phoneUnverified = false, onRequestVerify }: CustomerAppProps) {
   const { savedAddresses, quickOrders, saveQuickOrders, photoUrl } = useUser();
   const { offerUndo } = useUndo();
   const [helpOpen, setHelpOpen] = useFirstVisitHelp("customer");
@@ -427,7 +426,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
 
   // ── Quick orders (one-tap saved shortcuts) ──
-  const [placesCat, setPlacesCat] = useState<PartnerCategory>("Карго");
+  const [placesCat, setPlacesCat] = useState<PartnerCategory | "Бүгд">("Бүгд");
   const [placesSearch, setPlacesSearch] = useState("");
   const [quickEdit, setQuickEdit] = useState(false);
   const [quickModal, setQuickModal] = useState(false);
@@ -815,7 +814,27 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
       {/* Апп-ын дээд мөр */}
       <header className="sticky top-0 z-40 bg-background/90 backdrop-blur-xl border-b border-border pt-[env(safe-area-inset-top)]">
         <div className="max-w-sm md:max-w-none mx-auto h-14 px-4 md:px-6 flex items-center justify-between">
-          {tab === "order" ? <Logo size="sm" /> : <p className="text-[17px] font-bold">{TAB_TITLE[tab]}</p>}
+          <div className="md:hidden">{tab === "order" ? <Logo size="sm" /> : <p className="text-[17px] font-bold">{TAB_TITLE[tab]}</p>}</div>
+          <div className="hidden md:block"><Logo size="sm" /></div>
+          {/* Компьютер: цэс дээд мөрөнд (утсан дээр доод цэс) */}
+          <nav aria-label="Үндсэн цэс" className="hidden md:flex items-center gap-1 ml-auto mr-3">
+            {([["order", "Нүүр"], ["places", "Газрууд"], ["history", "Захиалгууд"], ["settings", "Профайл"]] as [AppTab, string][]).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setAppTab(key)}
+                aria-current={tab === key ? "page" : undefined}
+                className={`h-10 px-3.5 rounded-full text-sm font-semibold inline-flex items-center gap-1.5 transition-colors ${tab === key ? "bg-primary/12 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-secondary"}`}
+              >
+                {label}
+                {key === "history" && activeCount > 0 && (
+                  <span className="min-w-5 h-5 px-1 bg-primary rounded-full text-white text-xs font-bold inline-flex items-center justify-center tabular">{activeCount}</span>
+                )}
+              </button>
+            ))}
+            <button onClick={startNewOrder} className="ml-2 h-10 px-4 rounded-full bg-primary text-primary-foreground text-sm font-bold inline-flex items-center gap-1.5 hover:bg-primary/90 transition-colors">
+              <Plus className="w-4 h-4" strokeWidth={2.5} /> Захиалах
+            </button>
+          </nav>
           <div className="flex items-center gap-1">
             <HelpButton onClick={() => setHelpOpen(true)} />
             <button
@@ -839,7 +858,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
       )}
 
       {/* Main content */}
-      <div className="flex-1 max-w-sm mx-auto w-full px-4 pt-4 pb-56 md:fixed md:z-20 md:right-6 md:top-[calc(3.5rem+1.5rem)] md:bottom-6 md:w-[26rem] md:max-w-none md:mx-0 md:overflow-y-auto md:overscroll-contain md:rounded-2xl md:border md:border-border md:bg-background md:shadow-2xl md:pb-52">
+      <div className="flex-1 max-w-sm mx-auto w-full px-4 md:px-6 pt-4 md:pt-5 pb-56 md:fixed md:z-20 md:right-6 md:top-[calc(3.5rem+1.5rem)] md:bottom-6 md:w-[30rem] md:max-w-none md:mx-0 md:overflow-y-auto md:overscroll-contain md:rounded-2xl md:border md:border-border md:bg-background md:shadow-2xl md:pb-28">
        {phoneUnverified && (
          <button
            type="button"
@@ -1526,13 +1545,13 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
             {/* Category chips — hidden when searching */}
             {!placesSearch && (
               <div className="flex gap-2 overflow-x-auto -mx-4 px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {PARTNER_CATEGORIES.map((c) => (
+                {[{ key: "Бүгд" as const, emoji: "" }, ...PARTNER_CATEGORIES.filter((c) => partners.some((p) => p.category === c.key))].map((c) => (
                   <button
                     key={c.key}
                     onClick={() => setPlacesCat(c.key)}
                     className={`shrink-0 min-h-11 flex items-center gap-1.5 px-4 rounded-full border text-sm font-semibold transition-all ${placesCat === c.key ? "bg-primary text-white border-primary shadow-sm" : "bg-card border-border text-muted-foreground hover:text-foreground hover:border-primary/40"}`}
                   >
-                    <span>{c.emoji}</span> {c.key}
+                    {c.emoji && <span>{c.emoji}</span>} {c.key}
                   </button>
                 ))}
               </div>
@@ -1543,13 +1562,13 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
               const q = placesSearch.toLowerCase();
               const filtered = placesSearch
                 ? partners.filter(p => p.name.toLowerCase().includes(q) || p.address.toLowerCase().includes(q) || p.detail.toLowerCase().includes(q))
-                : partners.filter(p => p.category === placesCat);
+                : partners.filter(p => placesCat === "Бүгд" || p.category === placesCat);
               return (
             <div className="space-y-2">
               {filtered.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <Store className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{placesSearch ? `"${placesSearch}" олдсонгүй` : "Энэ ангилалд газар байхгүй байна"}</p>
+                  <p className="text-sm">{placesSearch ? `"${placesSearch}" олдсонгүй` : "Одоогоор бүртгэлтэй газар алга"}</p>
                 </div>
               ) : (
                 filtered.map((p, i) => (
@@ -1625,7 +1644,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
         {tab === "settings" && (
           <div className="space-y-4">
             <InstallButton variant="card" />
-            <SettingsPage userId={userId} userName={userName} userPhone={userPhone} onUpdateAuth={onUpdateAuth} onLogout={onLogout} phoneVerified={phoneVerified} onPhoneChanged={onPhoneChanged} />
+            <SettingsPage userId={userId} userName={userName} userPhone={userPhone} onLogout={onLogout} phoneVerified={phoneVerified} onPhoneChanged={onPhoneChanged} />
           </div>
         )}
 
@@ -1831,8 +1850,8 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
       />
 
       {/* Доод цэс — голд нь үргэлж харагдах "Захиалах" */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-card/95 backdrop-blur-xl border-t border-border pb-[env(safe-area-inset-bottom)] md:left-auto md:right-6 md:bottom-6 md:w-[26rem] md:rounded-b-2xl md:border md:pb-0">
-        <div className="max-w-sm md:max-w-none mx-auto grid grid-cols-5 h-[4.75rem]">
+      <nav aria-label="Үндсэн цэс" className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-card/95 backdrop-blur-xl border-t border-border pb-[env(safe-area-inset-bottom)]">
+        <div className="max-w-sm mx-auto grid grid-cols-5 h-[4.75rem]">
           {([
             { key: "order" as AppTab, label: "Нүүр", icon: Home, badge: 0 },
             { key: "places" as AppTab, label: "Газрууд", icon: Store, badge: 0 },

@@ -1,20 +1,26 @@
 // hvrgelt — Нэвтрэлт (Vercel Function)
 //
-// PIN, зурган түгжээ, нэг удаагийн нууц үгийг ЗӨВХӨН сервер шалгана.
+// Нууц үгийг ЗӨВХӨН сервер шалгана.
 // Апп нууц утгыг хэзээ ч уншихгүй. Амжилттай бол Supabase Auth-ийн жинхэнэ
 // session (SMS-гүй) буцаана — RLS үүгээр хэн, ямар үүрэгтэйг таньна
 // (app_metadata.app_role, app_metadata.account_id).
 //
-//   POST /api/auth  { action: "lookup",   phone }
+// auth_method баганын утга:
+//   pass     — хэрэглэгчийн өөрийн нууц үг
+//   password — админ өгсөн нэг удаагийн нууц үг (оператор, хүргэгч). Партнёрт байнгын
+//   reset    — админ цэвэрлэсэн: зөвхөн SMS баталгаажуулалтаар шинэчилнэ
+//   pin, pattern — хуучин. Нэг удаа нэвтрээд нууц үг тохируулна
+//
+//   POST /api/auth  { action: "lookup",   phone }                        — нэр, үүргийг буцаахгүй
 //   POST /api/auth  { action: "login",    phone, key }
-//   POST /api/auth  { action: "setup",    phone, oldKey?, method, key }   — анхны / сэргээсэн нууцлал
-//   POST /api/auth  { action: "register", role: "customer"|"courier", name, phone, vehicle?, method, key, verificationId? }
-//   POST /api/auth  { action: "change",   method, key }                  — Authorization: Bearer <access_token>
-//   POST /api/auth  { action: "reset-pin", phone, verificationId, method, key }  — SMS-ээр PIN/pattern сэргээх
+//   POST /api/auth  { action: "setup",    phone, oldKey, key }           — нэг удаагийн нууц үг / хуучин PIN-ийг солих
+//   POST /api/auth  { action: "register", role: "customer"|"courier", name, phone, vehicle?, key, verificationId? }
+//   POST /api/auth  { action: "change",   oldKey, key }                  — Authorization: Bearer <access_token>
+//   POST /api/auth  { action: "reset-password", phone, verificationId, key }  — SMS-ээр сэргээх
 //   POST /api/auth  { action: "set-phone", verificationId, phone }       — Authorization: Bearer. Дугаар баталгаажуулах / солих
 //   POST /api/auth  { action: "admin-set", table, id, password }         — супер админ: нэг удаагийн нууц үг
 //   POST /api/auth  { action: "admin-phone", id, phone }                 — супер админ: хүргэгчийн дугаар (баталгаа цэвэрлэнэ)
-//   POST /api/auth  { action: "admin-reset", id }                        — супер админ: захиалагчийн PIN цэвэрлэх
+//   POST /api/auth  { action: "admin-reset", id }                        — супер админ: захиалагчийн нууц үг цэвэрлэх
 //
 // Vercel → Environment Variables (VITE_ угтваргүй, нууц):
 //   AUTH_SECRET            — урт санамсаргүй утга (Supabase session-д)
@@ -26,6 +32,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { consumeVerification, normalizePhone } from "../server/phone-verification.js";
 import { phoneVerifyReady, supabasePhoneDb } from "../server/phone-db.js";
+import { PASSWORD_MIN, passwordProblem } from "../server/password.js";
 
 const env = (k: string) => process.env[k]?.trim() || "";
 const json = (body: unknown, status = 200) =>
@@ -171,7 +178,7 @@ function syntheticEmail(role: Role, id: string) {
   return `${role}.${id}`.toLowerCase().replace(/[^a-z0-9.-]/g, "-") + "@users.hvrgelt.mn";
 }
 
-// PIN сэргээсний дараа бусад төхөөрөмж дээрх Supabase session-ыг хаана.
+// Нууц үг солигдсоны дараа бусад төхөөрөмж дээрх Supabase session-ыг хаана.
 async function revokeSessions(role: Role, id: string) {
   const secret = env("AUTH_SECRET");
   if (!secret) return;
@@ -222,9 +229,6 @@ async function caller(db: SupabaseClient, request: Request) {
   return meta.app_role ? { role: meta.app_role as Role, id: String(meta.account_id) } : null;
 }
 
-const validKey = (method: string, key: string) =>
-  method === "pin" ? /^\d{4,6}$/.test(key) : method === "pattern" ? /^[0-8](-?[0-8]){3,8}$/.test(key) || key.length >= 4 : false;
-
 // ── Үйлдлүүд ─────────────────────────────────────────────────────────
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -235,7 +239,8 @@ async function lookup(db: SupabaseClient, b: Body) {
   if (phone.length !== 8) return json({ error: "Утасны дугаар 8 оронтой байх ёстой" }, 400);
   const acc = await findAccount(db, phone);
   if (!acc) return json({ found: false });
-  return json({ found: true, role: acc.role, id: acc.id, name: acc.name, authMethod: acc.authMethod });
+  // Нэвтрээгүй хүнд нэр, үүрэг, id-г хэлэхгүй — зөвхөн ямар талбар харуулахыг
+  return json({ found: true, authMethod: acc.authMethod === "pass" ? "password" : acc.authMethod });
 }
 
 async function login(db: SupabaseClient, b: Body) {
@@ -263,46 +268,48 @@ async function login(db: SupabaseClient, b: Body) {
   if (acc.role === "superadmin") await releasePhoneForSuperadmin(db, phone);
   // Хуучин энгийн текстийг hash болгоно
   if (acc.table && !isHashed(acc.secret)) await storeSecret(db, acc.table, acc.id, acc.authMethod, key);
-  // Ажилтан анх нэг удаагийн нууц үгээр орсон бол өөрийн PIN тохируулна
-  if (acc.authMethod === "password" && acc.role !== "superadmin" && acc.role !== "partner") {
+  // Нэг удаагийн нууц үг эсвэл хуучин PIN/pattern-ээр орсон бол өөрийн нууц үгээ тохируулна
+  if (needsOwnPassword(acc)) {
     return json({ ok: true, needsSetup: true, role: acc.role, id: acc.id, name: acc.name, phoneVerified: acc.phoneVerified });
   }
   const session = await issueSession(db, acc.role, acc.id);
   return json({ ok: true, role: acc.role, id: acc.id, name: acc.name, authMethod: acc.authMethod, phoneVerified: acc.phoneVerified, session });
 }
 
+const needsOwnPassword = (acc: Account) =>
+  acc.authMethod === "pin" || acc.authMethod === "pattern" ||
+  (acc.authMethod === "password" && acc.role !== "superadmin" && acc.role !== "partner");
+
 async function setup(db: SupabaseClient, b: Body) {
   const phone = normalizePhone(b.phone);
-  const method = String(b.method), key = String(b.key ?? "");
-  if (!validKey(method, key)) return json({ error: "PIN эсвэл зурган түгжээ буруу хэлбэртэй" }, 400);
-  const acc = await findAccount(db, phone);
+  const key = String(b.key ?? "");
+  const bad = passwordProblem(key, phone);
+  if (bad) return json({ error: bad }, 400);
+  const [lock, acc] = await Promise.all([attemptsFor(db, phone), findAccount(db, phone)]);
+  if (lock.until > Date.now()) return json({ error: "Түр хүлээгээд дахин оролдоно уу.", lockedUntil: lock.until }, 429);
   if (!acc || !acc.table) return json({ error: "Бүртгэл олдсонгүй" }, 404);
-  // "reset" — админ утсаар баталгаажуулж цэвэрлэсэн; "password" — нэг удаагийн нууц үг заавал
-  if (acc.authMethod === "password") {
-    const r = await attemptsFor(db, phone);
-    if (r.until > Date.now()) return json({ error: "Түр хүлээгээд дахин оролдоно уу." }, 429);
-    const ok = verifySecret(String(b.oldKey ?? ""), acc.secret);
-    await recordAttempt(db, phone, ok);
-    if (!ok) return json({ error: "Нэг удаагийн нууц үг буруу" }, 401);
-  } else if (acc.authMethod !== "reset") {
-    return json({ error: "Нууцлал аль хэдийн тохируулсан байна" }, 409);
-  }
-  await storeSecret(db, acc.table, acc.id, method, key);
-  if (acc.table !== "customers") await db.from(acc.table).update({ active: true }).eq("id", acc.id);
+  // Цэвэрлэсэн бүртгэлийг дугаар мэддэг хэн ч эзэмшихээс сэргийлж SMS шаардана
+  if (acc.authMethod === "reset") return json({ error: "Утасны дугаараа SMS-ээр баталгаажуулна уу" }, 403);
+  if (!needsOwnPassword(acc)) return json({ error: "Нууц үг аль хэдийн тохируулсан байна" }, 409);
+  const ok = verifySecret(String(b.oldKey ?? ""), acc.secret);
+  await recordAttempt(db, phone, ok, lock);
+  if (!ok) return json({ error: "Одоогийн нууц үг буруу байна" }, 401);
+  await storeSecret(db, acc.table, acc.id, "pass", key);
   const session = await issueSession(db, acc.role, acc.id);
-  return json({ ok: true, role: acc.role, id: acc.id, name: acc.name, authMethod: method, phoneVerified: acc.phoneVerified, session });
+  return json({ ok: true, role: acc.role, id: acc.id, name: acc.name, phoneVerified: acc.phoneVerified, session });
 }
 
 async function register(db: SupabaseClient, b: Body) {
   const phone = normalizePhone(b.phone);
   const name = String(b.name ?? "").trim().slice(0, 80);
-  const method = String(b.method), key = String(b.key ?? "");
+  const key = String(b.key ?? "");
   const role = b.role === "courier" ? "courier" : "customer";
   if (phone.length !== 8 || !name) return json({ error: "Нэр, утасны дугаараа шалгана уу" }, 400);
-  if (!validKey(method, key)) return json({ error: "PIN эсвэл зурган түгжээ буруу хэлбэртэй" }, 400);
+  const bad = passwordProblem(key, phone);
+  if (bad) return json({ error: bad }, 400);
   if (await findAccount(db, phone)) return json({ error: "Энэ дугаар аль хэдийн бүртгэлтэй байна. Нэвтэрч орно уу." }, 409);
 
-  // Бусад шалгалт давсны дараа SMS-ийг зарцуулна — богино PIN-ээс болж төлбөр шатахгүй.
+  // Бусад шалгалт давсны дараа SMS-ийг зарцуулна — богино нууц үгээс болж төлбөр шатахгүй.
   // 25.sql ажиллаагүй бол хуучин бүртгэл хэвээр (баталгаажуулалт асахгүй).
   const ready = await phoneVerifyReady(db);
   if (ready) {
@@ -317,29 +324,38 @@ async function register(db: SupabaseClient, b: Body) {
   const row: Record<string, unknown> =
     role === "courier"
       ? {
-          id, name, phone, username: phone, password: hashed, auth_method: method, auth_key: hashed,
+          id, name, phone, username: phone, password: hashed, auth_method: "pass", auth_key: hashed,
           vehicle: vehicles.includes(b.vehicle) ? b.vehicle : "явган",
           available: false, rating: 5.0, total_deliveries: 0, today_deliveries: 0, created_at: today, active: true, verified: false,
           ...(ready ? { phone_verified_at: new Date().toISOString() } : {}),
         }
-      : { id, name, phone, auth_method: method, auth_key: hashed, created_at: today, ...(ready ? { phone_verified_at: new Date().toISOString() } : {}) };
+      : { id, name, phone, auth_method: "pass", auth_key: hashed, created_at: today, ...(ready ? { phone_verified_at: new Date().toISOString() } : {}) };
   const { error } = await db.from(role === "courier" ? "couriers" : "customers").insert(row);
   if (error) {
     if (error.code === "23505") return json({ error: "Энэ дугаар аль хэдийн бүртгэлтэй байна. Нэвтэрч орно уу." }, 409);
     throw error;
   }
   const session = await issueSession(db, role, id);
-  return json({ ok: true, role, id, name, authMethod: method, phoneVerified: true, session });
+  return json({ ok: true, role, id, name, phoneVerified: true, session });
 }
 
 async function change(db: SupabaseClient, request: Request, b: Body) {
   const who = await caller(db, request);
   if (!who) return json({ error: "Дахин нэвтэрнэ үү" }, 401);
-  const method = String(b.method), key = String(b.key ?? "");
-  if (!validKey(method, key)) return json({ error: "PIN эсвэл зурган түгжээ буруу хэлбэртэй" }, 400);
   const table = { customer: "customers", courier: "couriers", operator: "operators" }[who.role as string];
   if (!table) return json({ error: "Энэ үүрэгт боломжгүй" }, 403);
-  await storeSecret(db, table, who.id, method, key);
+  const { data: row, error } = await db.from(table).select("phone, auth_key").eq("id", who.id).maybeSingle();
+  if (error) throw error;
+  if (!row) return json({ error: "Бүртгэл олдсонгүй" }, 404);
+  const key = String(b.key ?? "");
+  const bad = passwordProblem(key, row.phone);
+  if (bad) return json({ error: bad }, 400);
+  const lock = await attemptsFor(db, row.phone);
+  if (lock.until > Date.now()) return json({ error: "Олон удаа буруу оруулсан. Түр хүлээгээд дахин оролдоно уу.", lockedUntil: lock.until }, 429);
+  const ok = verifySecret(String(b.oldKey ?? ""), row.auth_key);
+  await recordAttempt(db, row.phone, ok, lock);
+  if (!ok) return json({ error: "Одоогийн нууц үг буруу байна" }, 400);
+  await storeSecret(db, table, who.id, "pass", key);
   return json({ ok: true });
 }
 
@@ -349,16 +365,18 @@ async function adminSet(db: SupabaseClient, request: Request, b: Body) {
   const table = String(b.table);
   if (!["operators", "couriers", "partners"].includes(table)) return json({ error: "table буруу" }, 400);
   const password = String(b.password ?? "");
-  if (password.length < 4) return json({ error: "Нууц үг хэт богино" }, 400);
+  if (password.length < PASSWORD_MIN) return json({ error: `Нууц үг хамгийн багадаа ${PASSWORD_MIN} тэмдэгт байна` }, 400);
   await storeSecret(db, table, String(b.id), "password", password);
+  // Хуучин нууц үгээр нэвтэрсэн төхөөрөмжүүдийг гаргана
+  await revokeSessions(table === "operators" ? "operator" : table === "couriers" ? "courier" : "partner", String(b.id));
   return json({ ok: true });
 }
 
-async function resetPin(db: SupabaseClient, b: Body) {
+async function resetPassword(db: SupabaseClient, b: Body) {
   const phone = normalizePhone(b.phone);
-  const method = String(b.method);
   const key = String(b.key ?? "");
-  if (!validKey(method, key)) return json({ error: "PIN эсвэл зурган түгжээ буруу хэлбэртэй" }, 400);
+  const bad = passwordProblem(key, phone);
+  if (bad) return json({ error: bad }, 400);
   if (!(await phoneVerifyReady(db))) return json({ error: "SMS баталгаажуулалт түр ажиллахгүй байна. Дараа дахин оролдоно уу" }, 503);
   const acc = await findAccount(db, phone);
   if (!acc?.table || (acc.role !== "customer" && acc.role !== "courier")) {
@@ -366,10 +384,12 @@ async function resetPin(db: SupabaseClient, b: Body) {
   }
   const consumed = await consumeVerification(supabasePhoneDb(db), String(b.verificationId ?? ""), phone, "reset");
   if (!consumed) return json({ error: "Баталгаажуулалт хүчингүй эсвэл хугацаа дууссан. Дахин баталгаажуулна уу" }, 400);
-  await storeSecret(db, acc.table, acc.id, method, key);
+  await storeSecret(db, acc.table, acc.id, "pass", key);
   await db.from(acc.table).update({ phone_verified_at: new Date().toISOString() }).eq("id", acc.id);
+  await recordAttempt(db, phone, true); // эзэн нь мөн — буруу оролдлогын түгжээг тайлна
   await revokeSessions(acc.role, acc.id);
-  return json({ ok: true, phoneVerified: true });
+  const session = await issueSession(db, acc.role, acc.id);
+  return json({ ok: true, role: acc.role, id: acc.id, name: acc.name, phoneVerified: true, session });
 }
 
 async function setPhone(db: SupabaseClient, request: Request, b: Body) {
@@ -417,6 +437,7 @@ async function adminReset(db: SupabaseClient, request: Request, b: Body) {
   const who = await caller(db, request);
   if (who?.role !== "superadmin") return json({ error: "Зөвхөн супер админ" }, 403);
   await storeSecret(db, "customers", String(b.id), "reset", "");
+  await revokeSessions("customer", String(b.id));
   return json({ ok: true });
 }
 
@@ -432,7 +453,7 @@ export default {
         case "setup": return await setup(db, b);
         case "register": return await register(db, b);
         case "change": return await change(db, request, b);
-        case "reset-pin": return await resetPin(db, b);
+        case "reset-password": return await resetPassword(db, b);
         case "set-phone": return await setPhone(db, request, b);
         case "admin-set": return await adminSet(db, request, b);
         case "admin-phone": return await adminPhone(db, request, b);

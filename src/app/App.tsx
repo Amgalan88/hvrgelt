@@ -10,13 +10,12 @@ import { CourierApp } from "./components/courier/CourierApp";
 import { SuperadminApp } from "./components/superadmin/SuperadminApp";
 import { PartnerApp } from "./components/partner/PartnerApp";
 import { RoleSwitcher, ViewAsBar } from "./components/superadmin/RoleSwitcher";
-import { PinPad } from "./components/shared/PinPad";
-import { PatternLock } from "./components/shared/PatternLock";
 import { LoadingScreen } from "./components/shared/Spinner";
 import { LogOut } from "lucide-react";
 import { Logo } from "./components/shared/Logo";
 import { InstallPrompt } from "./components/shared/InstallPrompt";
-import { authLogin, applySession, signOutSession } from "./lib/authApi";
+import { signOutSession } from "./lib/authApi";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { loadPhoneGate, type PhoneGateState } from "./lib/phoneStatus";
 import { PhoneGate } from "./components/auth/PhoneVerify";
 import { ACTIVE_STATUSES } from "./components/shared/types";
@@ -30,7 +29,7 @@ interface Session {
   id: string;
   name: string;
   phone: string;
-  /** Супер админ энэ role-оор үзэж байна — PIN асуухгүй */
+  /** Супер админ энэ role-оор үзэж байна */
   viaAdmin?: boolean;
   /** false = SMS баталгаажаагүй. undefined = хараахан шалгаагүй */
   phoneVerified?: boolean;
@@ -68,8 +67,6 @@ function Inner() {
   const [landingDone, setLandingDone] = useState(() => session !== null);
   const [loginMode, setLoginMode] = useState<"customer" | "courier">("customer");
   const [legalPage, setLegalPage] = useState<LegalKey | null>(legalFromLocation);
-  const [pinVerified, setPinVerified] = useState(false);
-  const [pinError, setPinError] = useState("");
   const [myOrderId, setMyOrderId] = useState<string | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
   // Супер админ бусад role-оор үзэх — буцаж орох session-оо хадгална
@@ -83,13 +80,11 @@ function Inner() {
   });
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const store = useStore();
-  const { pin, pattern, loadCustomer, clearCustomer } = useUser();
-  const hasLock = !!(pin || pattern);
+  const { loadCustomer, clearCustomer } = useUser();
 
-  // Сэргээсэн үйлчлүүлэгчийн PIN/pattern серверээс ирэх хүртэл апп-ыг
-  // харуулахгүй. Өмнө нь татагдах хооронд апп түгжээгүй харагддаг,
-  // сүлжээний алдаа гарвал түгжээ огт идэвхждэггүй байв.
-  const needsLockCheck = (s: Session | null) => s?.role === "customer" && !s.viaAdmin;
+  // Хадгалсан хаяг серверээс ирэх хүртэл апп-ыг харуулахгүй — эс бөгөөс
+  // хоосон жагсаалт дээр хаяг нэмбэл хуучин хаягууд дарж бичигдэнэ.
+  const needsProfile = (s: Session | null) => s?.role === "customer" && !s.viaAdmin;
   const needsPhone = (s: Session | null) => !!s && !s.viaAdmin && (s.role === "customer" || s.role === "courier");
   const [phoneTry, setPhoneTry] = useState(0);
   const [verifySheet, setVerifySheet] = useState(false);
@@ -99,8 +94,8 @@ function Inner() {
     if (session.phoneVerified === false) return "need";
     return "unknown";
   });
-  const [lockState, setLockState] = useState<"checking" | "ready" | "error">(
-    () => (needsLockCheck(session) ? "checking" : "ready"),
+  const [profileState, setProfileState] = useState<"checking" | "ready" | "error">(
+    () => (needsProfile(session) ? "checking" : "ready"),
   );
 
   useEffect(() => {
@@ -127,11 +122,11 @@ function Inner() {
     if (legalFromLocation()) window.history.pushState({}, "", "/");
   }
 
-  function checkCustomerLock(id: string) {
-    setLockState("checking");
+  function loadProfile(id: string) {
+    setProfileState("checking");
     loadCustomer(id).then((r) => {
       if (r === "missing") doLogout(); // бүртгэл устсан — хуучин session-ыг хаана
-      else setLockState(r === "ok" ? "ready" : "error");
+      else setProfileState(r === "ok" ? "ready" : "error");
     });
   }
 
@@ -157,7 +152,7 @@ function Inner() {
   // If a customer session was restored from localStorage, load their saved data
   useEffect(() => {
     if (session?.role === "customer") {
-      if (needsLockCheck(session)) checkCustomerLock(session.id);
+      if (needsProfile(session)) loadProfile(session.id);
       else loadCustomer(session.id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -167,10 +162,11 @@ function Inner() {
     const s: Session = { role, id, name, phone, viaAdmin, phoneVerified };
     setSession(s);
     localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-    setPinVerified(true);
-    setPinError("");
-    setLockState("ready"); // дөнгөж нэвтэрсэн — дахин асуух шаардлагагүй
-    if (role === "customer") loadCustomer(id);
+    setProfileState("ready");
+    if (role === "customer") {
+      if (viaAdmin) loadCustomer(id);
+      else loadProfile(id);
+    }
     if (viaAdmin || (role !== "customer" && role !== "courier")) setPhoneGate("ok");
     else if (phoneVerified === true) setPhoneGate("ok");
     else if (phoneVerified === false) setPhoneGate("need");
@@ -219,21 +215,33 @@ function Inner() {
   // дахин нэвтрүүлнэ — эс бөгөөс өгөгдөл хоосон харагдана.
   useEffect(() => {
     if (!session || !store.authRequired) return;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) doLogout();
+    supabase.auth.getSession().then(({ data, error }) => {
+      // Сүлжээ тасарсан үед token сэргээж чадаагүйг "гарсан" гэж андуурахгүй
+      if (!data.session && !isAuthRetryableFetchError(error)) doLogout();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.id, store.authRequired]);
 
+  // Нууц үг өөр газраас солигдож session хүчингүй болбол нэвтрэх хуудас руу
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") clearSession();
+    });
+    return () => data.subscription.unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function doLogout() {
     void signOutSession();
+    clearSession();
+  }
+
+  function clearSession() {
     localStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(ADMIN_RETURN_KEY);
     setAdminReturn(null);
     setSession(null);
     setMyOrderId(null);
-    setPinVerified(false);
-    setPinError("");
     setConfirmLogout(false);
     setLandingDone(false);
     setSwitcherOpen(false);
@@ -271,9 +279,9 @@ function Inner() {
     );
   }
 
-  // Түгжээ шалгаж байна / шалгаж чадсангүй
-  if (needsLockCheck(session) && lockState !== "ready") {
-    if (lockState === "checking") return <LoadingScreen />;
+  // Профайл татаж байна / татаж чадсангүй
+  if (needsProfile(session) && profileState !== "ready") {
+    if (profileState === "checking") return <LoadingScreen />;
     return (
       <div className="min-h-dvh bg-background text-foreground flex flex-col items-center justify-center gap-4 px-8 text-center">
         <Logo />
@@ -282,7 +290,7 @@ function Inner() {
           <p className="text-sm text-muted-foreground mt-1">Интернэт холболтоо шалгаад дахин оролдоно уу.</p>
         </div>
         <button
-          onClick={() => checkCustomerLock(session.id)}
+          onClick={() => loadProfile(session.id)}
           className="w-full max-w-xs bg-primary text-primary-foreground py-3.5 rounded-2xl font-bold hover:bg-primary/90 transition-colors"
         >
           Дахин оролдох
@@ -290,49 +298,6 @@ function Inner() {
         <button onClick={doLogout} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
           Өөр дугаараар нэвтрэх
         </button>
-      </div>
-    );
-  }
-
-  // Customer with lock set → require PIN or Pattern before entering app.
-  // Сервер шалгана; зөв бол Supabase session шинэчлэгдэнэ.
-  async function unlock(entered: string, wrongMsg: string) {
-    if (!session) return;
-    const r = await authLogin(session.phone, entered);
-    if (r.ok) {
-      await applySession(r);
-      setPinVerified(true);
-      setPinError("");
-    } else {
-      setPinError(r.status === 401 ? wrongMsg : r.error ?? wrongMsg);
-    }
-  }
-  if (session.role === "customer" && hasLock && !pinVerified && !session.viaAdmin) {
-    const greeting = `Сайн байна уу, ${session.name.split(".")[0] ?? session.name}!`;
-    return (
-      <div className="min-h-dvh bg-background text-foreground flex flex-col" style={{ fontFamily: "var(--font-body)" }}>
-        <div className="px-5 pt-6">
-          <Logo />
-        </div>
-        <div className="flex-1 flex items-center justify-center">
-          {pattern ? (
-            <PatternLock
-              title={greeting}
-              subtitle="Pattern зурна уу"
-              error={pinError}
-              onComplete={(entered) => void unlock(entered, "Pattern буруу байна. Дахин зурна уу.")}
-              onCancel={doLogout}
-            />
-          ) : (
-            <PinPad
-              title={greeting}
-              subtitle="PIN кодоо оруулна уу"
-              error={pinError}
-              onComplete={(entered) => void unlock(entered, "PIN код буруу байна. Дахин оролдоно уу.")}
-              onCancel={doLogout}
-            />
-          )}
-        </div>
       </div>
     );
   }
@@ -472,7 +437,6 @@ function Inner() {
           userName={session.name}
           userId={session.id}
           userPhone={session.phone}
-          onUpdateAuth={(authMethod, authKey) => store.updateCustomerAuth(session.id, authMethod, authKey)}
           onLogout={requestLogout}
           phoneVerified={phoneGate === "off" ? null : phoneGate === "ok"}
           onPhoneChanged={markPhoneVerified}

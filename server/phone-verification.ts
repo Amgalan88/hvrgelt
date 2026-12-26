@@ -9,7 +9,7 @@ export const ATTEMPT_WINDOW_MS = 10 * 60_000;
 export const IP_MAX = 10;
 export const IP_WINDOW_MS = 10 * 60_000;
 
-// signup — шинэ бүртгэл, reset — PIN/pattern сэргээх, phone — нэвтэрсэн хүн баталгаажуулах / солих
+// signup — шинэ бүртгэл, reset — нууц үг сэргээх, phone — нэвтэрсэн хүн баталгаажуулах / солих
 export type Purpose = "signup" | "reset" | "phone";
 export type VerifyRole = "customer" | "courier";
 
