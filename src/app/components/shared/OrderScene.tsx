@@ -125,12 +125,12 @@ const TITLE: Record<SceneKind, string> = {
  * өнгө нь сэдвийг (цайвар/харанхуй, хэрэглэгчийн сонгосон өнгө) дагана.
  * "Хөдөлгөөн багасгах" тохиргоотой утсанд хөдөлгөөнгүй харагдана (theme.css).
  */
-export function OrderScene({ kind, compact = false, className = "" }: { kind: SceneKind; compact?: boolean; className?: string }) {
+export function OrderScene({ kind, className = "" }: { kind: SceneKind; className?: string }) {
   const left = kind === "pickup" ? <Walker /> : kind === "dropoff" || kind === "search" ? <Rider /> : <Handset />;
   const right = kind === "pickup" ? <House /> : kind === "dropoff" ? <Pin /> : kind === "search" ? <Parcel x={-20} y={-36} s={42} /> : <Receipt done={kind === "payment"} />;
   return (
-    <div className={`rounded-2xl bg-primary/10 overflow-hidden ${className}`}>
-      <svg key={kind} viewBox="0 0 340 120" className={`block w-full text-foreground ${compact ? "h-24 md:h-[7.5rem]" : "h-[7.5rem]"}`} role="img" aria-label={TITLE[kind]}>
+    <div className={`rounded-[14px] bg-primary/10 overflow-hidden ${className}`}>
+      <svg key={kind} viewBox="0 0 340 120" className="block w-full h-[7.5rem] text-foreground" role="img" aria-label={TITLE[kind]}>
         <path d="M24 106h292" stroke="currentColor" strokeOpacity=".14" strokeWidth="3" strokeLinecap="round" />
         <path className="hv-dash" d="M136 78h82" stroke="var(--primary)" strokeWidth="4" strokeLinecap="round" strokeDasharray="0.1 12" />
         <g transform="translate(92 105)"><g className="hv-enter">{left}</g></g>

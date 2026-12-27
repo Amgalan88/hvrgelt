@@ -1,7 +1,6 @@
 // Хаягийн дуут тайлбар: бичих, хадгалах, тоглуулах туслахууд.
 
 import { cloudinaryConfigured, uploadAudioToCloudinary } from "./cloudinary";
-import { supabase } from "./supabase";
 
 /** Нэг бичлэгийн дээд урт */
 export const VOICE_MAX_SEC = 30;
@@ -36,19 +35,4 @@ export async function uploadVoice(blob: Blob): Promise<string | null> {
 /** Тоглуулах хаяг: Cloudinary дээрх бичлэгийг бүх хөтөч тоглуулдаг mp3 болгож авна */
 export function voicePlayUrl(url: string): string {
   return /^https:\/\/res\.cloudinary\.com\/.+\/video\/upload\//.test(url) ? url.replace(/\.\w+$/, ".mp3") : url;
-}
-
-let ready: Promise<boolean> | null = null;
-
-/** DB-д дуут тайлбарын багана (migration 27) байгаа эсэх. Байхгүй бол бичих хэсгийг харуулахгүй. */
-export function voiceColumnsReady(): Promise<boolean> {
-  ready ??= (async () => {
-    const { error } = await supabase.from("orders").select("from_voice_url, to_voice_url").limit(1);
-    if (error) ready = null; // дараагийн удаа дахин шалгана
-    return !error;
-  })().catch(() => {
-    ready = null;
-    return false;
-  });
-  return ready;
 }

@@ -282,8 +282,8 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
                           )}
                         </a>
                       )}
-                      <VoicePlayer url={order.fromVoiceUrl} label="Авах хаягийн дуут тайлбар" />
-                      <VoicePlayer url={order.toVoiceUrl} label="Хүргэх хаягийн дуут тайлбар" />
+                      <VoicePlayer url={order.fromVoiceUrl} label="Авах хаягийн дуут мессеж" />
+                      <VoicePlayer url={order.toVoiceUrl} label="Хүргэх хаягийн дуут мессеж" />
                       {order.searchingSince && ["жолооч хайж байна", "томилогдсон", "авсан"].includes(order.status) && (
                         <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5" /> Төлснөөс хойш <span className="font-bold text-foreground"><DeliveryTimer since={order.searchingSince} /></span>

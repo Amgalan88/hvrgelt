@@ -387,8 +387,8 @@ export function CourierApp({ orders, courierId, courierName, courierInfo, accoun
                         </div>
                       </div>
 
-                      <VoicePlayer url={order.fromVoiceUrl} label="Авах хаягийн дуут тайлбар" />
-                      <VoicePlayer url={order.toVoiceUrl} label="Хүргэх хаягийн дуут тайлбар" />
+                      <VoicePlayer url={order.fromVoiceUrl} label="Авах хаягийн дуут мессеж" />
+                      <VoicePlayer url={order.toVoiceUrl} label="Хүргэх хаягийн дуут мессеж" />
 
                       {/* Service type */}
                       {serviceById(order.serviceId) && (
