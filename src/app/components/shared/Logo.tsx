@@ -56,7 +56,7 @@ export function Logo({ size = "md", textColor = "inherit", markOnly = false }: L
             whiteSpace: "nowrap",
           }}
         >
-          Дархан <span style={{ color: "var(--brand)" }}>хүргэлт</span>
+          Дархан <span style={{ color: "var(--logo)" }}>хүргэлт</span>
         </span>
       )}
     </div>

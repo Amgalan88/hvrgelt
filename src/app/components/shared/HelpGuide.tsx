@@ -66,7 +66,7 @@ export function HelpModal({ title, subtitle, steps, onClose }: HelpModalProps) {
         <div className="px-5 pb-5 pt-1">
           <button
             onClick={onClose}
-            className="w-full bg-primary text-white py-3 rounded-xl text-sm hover:bg-primary/90 transition-colors"
+            className="w-full bg-primary text-primary-foreground py-3 rounded-xl text-sm hover:bg-primary/90 transition-colors"
             style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
           >
             Ойлголоо

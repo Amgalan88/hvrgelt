@@ -72,7 +72,7 @@ export function OfferCards({ offers, onClaim }: OfferCardsProps) {
             </div>
             <div className="space-y-1.5 text-sm">
               <p className="flex items-start gap-2"><span className="w-2.5 h-2.5 rounded-full bg-green-500 mt-1.5 shrink-0" /><span className="min-w-0">{o.fromDetail || o.fromAddress}</span></p>
-              <p className="flex items-start gap-2"><MapPin className="w-3.5 h-3.5 text-primary mt-1 shrink-0" /><span className="min-w-0">{o.toDetail || o.toAddress}</span></p>
+              <p className="flex items-start gap-2"><MapPin className="w-3.5 h-3.5 text-[var(--logo)] mt-1 shrink-0" /><span className="min-w-0">{o.toDetail || o.toAddress}</span></p>
             </div>
             {(o.urgent || o.handToHand || o.fragile || o.weightKg) && (
               <div className="flex flex-wrap gap-1.5">

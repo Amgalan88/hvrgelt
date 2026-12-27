@@ -376,7 +376,7 @@ export function CourierApp({ orders, courierId, courierName, courierInfo, accoun
                         </div>
 
                         <div className="flex gap-3 items-start">
-                          <MapPin className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isPicked ? "text-primary" : "text-muted-foreground"}`} />
+                          <MapPin className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isPicked ? "text-[var(--logo)]" : "text-muted-foreground"}`} />
                           <div className="flex-1">
                             <p className="text-xs text-muted-foreground">Хүргэх хаяг</p>
                             <p className="text-sm font-medium text-foreground">{order.toAddress}</p>
@@ -561,7 +561,7 @@ export function CourierApp({ orders, courierId, courierName, courierInfo, accoun
               <Icon className="w-5 h-5" />
               <span className="text-xs">{label}</span>
               {badge > 0 && (
-                <span className="absolute top-1.5 right-1/4 w-4 h-4 bg-primary rounded-full text-white flex items-center justify-center" style={{ fontSize: "0.6rem" }}>{badge}</span>
+                <span className="absolute top-1.5 right-1/4 w-4 h-4 bg-primary rounded-full text-primary-foreground flex items-center justify-center" style={{ fontSize: "0.6rem" }}>{badge}</span>
               )}
             </button>
           ))}

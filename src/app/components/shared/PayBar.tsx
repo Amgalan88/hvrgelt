@@ -44,7 +44,7 @@ export function PayBar({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-[14px] bg-[#16181d] text-white p-3 ring-1 ring-white/10">
+    <div className="rounded-[14px] pay-bar bg-[var(--pay)] text-white p-3 ring-1 ring-white/10">
       <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0">
           <p className="text-base">{label}</p>

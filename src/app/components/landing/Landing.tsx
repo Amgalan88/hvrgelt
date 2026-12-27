@@ -63,38 +63,38 @@ function InstagramIcon() {
 /** Апп-ын жинхэнэ эхний дэлгэцийн жижигрүүлсэн загвар — hero-д бүтээгдэхүүнээ харуулна */
 function PhonePreview() {
   return (
-    <div className="relative ml-auto w-[280px] rounded-2xl bg-[#0b0d12] p-[10px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] ring-1 ring-white/10" aria-hidden>
-      <div className="rounded-2xl overflow-hidden bg-[#f7f5f2] text-[#16181d]">
+    <div className="relative ml-auto w-[280px] rounded-2xl bg-[#0c1310] p-[10px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] ring-1 ring-white/10" aria-hidden>
+      <div className="rounded-2xl overflow-hidden bg-[#f6f8f2] text-[#17291f]">
         <div className="flex items-center justify-between px-5 pt-3 pb-1 text-xs font-semibold">
           <span>9:41</span>
-          <span className="w-16 h-4 rounded-full bg-[#0b0d12]" />
+          <span className="w-16 h-4 rounded-full bg-[#0c1310]" />
           <span>5G</span>
         </div>
         <div className="flex items-center gap-1.5 px-4 py-2">
           <LogoMark size={22} />
-          <span className="text-sm font-extrabold tracking-tight">Дархан <span style={{ color: "#ff6028" }}>хүргэлт</span></span>
+          <span className="text-sm font-extrabold tracking-tight">Дархан <span style={{ color: "var(--logo)" }}>хүргэлт</span></span>
         </div>
         <div className="px-4 pt-1.5 pb-4 space-y-2.5">
           <div className="flex gap-1">
             {["1. Авах", "2. Хүргэх", "3. Батлах"].map((t, i) => (
-              <span key={t} className={`flex-1 py-1.5 rounded-lg text-center text-xs font-semibold ${i === 0 ? "bg-[#ff6028] text-white" : "bg-[#efece7] text-[#646976]"}`}>{t}</span>
+              <span key={t} className={`flex-1 py-1.5 rounded-lg text-center text-xs font-semibold ${i === 0 ? "bg-[#205740] text-white" : "bg-[#e8f0e4] text-[#17291f]"}`}>{t}</span>
             ))}
           </div>
-          <div className="[&_svg]:h-20 text-[#16181d]"><OrderScene kind="pickup" /></div>
+          <div className="[&_svg]:h-20 text-[#17291f]"><OrderScene kind="pickup" /></div>
           <p className="text-lg font-bold leading-tight">Авах хаягаа оруулна уу</p>
           <div className="rounded-xl bg-white px-3 py-2.5 text-xs divide-y divide-black/10">
             <div className="pb-2">
               <p className="font-bold">Авах хаяг</p>
-              <p className="mt-1.5 rounded-lg border border-black/10 bg-[#f7f5f2] px-2.5 pt-2 pb-5">Дархан бүсийн карго</p>
+              <p className="mt-1.5 rounded-lg border border-black/10 bg-[#f6f8f2] px-2.5 pt-2 pb-5">Дархан бүсийн карго</p>
             </div>
             {[["GPS байршил", "Хавсаргасан ✓"], ["Дуут мессеж", "Бичих"]].map(([t, b]) => (
               <div key={t} className="flex items-center justify-between py-1.5 last:pb-0">
                 <span className="font-semibold">{t}</span>
-                <span className="rounded-lg bg-[#ff6028]/12 px-2 py-1.5 font-bold text-[#d9480f]">{b}</span>
+                <span className="rounded-lg bg-[#205740]/10 px-2 py-1.5 font-bold text-[#205740]">{b}</span>
               </div>
             ))}
           </div>
-          <span className="flex items-center justify-center gap-1.5 rounded-xl bg-[#ff6028] text-white text-sm font-bold py-3">Үргэлжлүүлэх <ArrowRight className="w-4 h-4" /></span>
+          <span className="flex items-center justify-center gap-1.5 rounded-xl bg-[#205740] text-white text-sm font-bold py-3">Үргэлжлүүлэх <ArrowRight className="w-4 h-4" /></span>
         </div>
       </div>
     </div>
@@ -112,7 +112,7 @@ function CallButton() {
         aria-expanded={open}
         className="w-full min-h-12 rounded-2xl border border-white/25 bg-white/10 hover:bg-white/20 flex items-center justify-center gap-2 font-bold text-base transition-colors"
       >
-        <Phone className="w-5 h-5 text-[var(--brand)]" /> Залгах
+        <Phone className="w-5 h-5 text-[var(--lime)]" /> Залгах
       </button>
       {open && (
         <div className="mt-2 grid gap-2" role="group" aria-label="Утасны дугаарууд">
@@ -197,12 +197,12 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
   return (
     <div className="min-h-dvh bg-background text-foreground">
       {/* ── Hero ── */}
-      <section className="relative overflow-hidden bg-[#0b0d12] text-white">
+      <section className="relative overflow-hidden bg-[#0c1310] text-white">
         {/* Дарханы зураг: утсан дээр дээд хэсэгт, компьютер дээр баруун талд тод харагдаж, бичгийн ард бүдгэрнэ */}
         <div className="absolute inset-x-0 top-[116px] h-[250px] md:top-0 md:h-auto md:bottom-0 md:left-[34%]" aria-hidden>
           <img src="/banner.jpg" alt="" className="w-full h-full object-cover object-[50%_12%] md:object-[50%_20%]" />
-          <div className="absolute inset-0 md:hidden" style={{ background: "linear-gradient(180deg, #0b0d12 0%, rgba(11,13,18,0.1) 22%, rgba(11,13,18,0.1) 50%, #0b0d12 100%)" }} />
-          <div className="absolute inset-0 hidden md:block" style={{ background: "linear-gradient(90deg, #0b0d12 0%, rgba(11,13,18,0.55) 30%, rgba(11,13,18,0.12) 65%), linear-gradient(180deg, rgba(11,13,18,0.75) 0%, rgba(11,13,18,0) 22%, rgba(11,13,18,0) 75%, rgba(11,13,18,0.7) 100%)" }} />
+          <div className="absolute inset-0 md:hidden" style={{ background: "linear-gradient(180deg, #0c1310 0%, rgba(12,19,16,0.1) 22%, rgba(12,19,16,0.1) 50%, #0c1310 100%)" }} />
+          <div className="absolute inset-0 hidden md:block" style={{ background: "linear-gradient(90deg, #0c1310 0%, rgba(12,19,16,0.55) 30%, rgba(12,19,16,0.12) 65%), linear-gradient(180deg, rgba(12,19,16,0.75) 0%, rgba(12,19,16,0) 22%, rgba(12,19,16,0) 75%, rgba(12,19,16,0.7) 100%)" }} />
         </div>
 
         <div className="relative max-w-6xl mx-auto px-5 md:px-8">
@@ -215,7 +215,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
               <button
                 type="button"
                 onClick={() => onStart("customer")}
-                className="min-h-11 text-sm font-semibold bg-white text-[#16181d] hover:bg-white/90 px-4 rounded-2xl transition-colors"
+                className="min-h-11 text-sm font-semibold bg-white text-[#17291f] hover:bg-white/90 px-4 rounded-2xl transition-colors"
               >
                 {hasSession ? "Апп руу" : "Нэвтрэх"}
               </button>
@@ -246,7 +246,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
               />
               <h1 className="text-white" style={{ fontWeight: 700, fontSize: "clamp(2.5rem, 5.6vw, 4rem)", lineHeight: 1.02, letterSpacing: "-0.035em" }}>
                 Хурдан.<br />Найдвартай.<br />
-                <span style={{ color: "var(--brand)" }}>Дархандаа.</span>
+                <span style={{ color: "var(--lime)" }}>Дархандаа.</span>
               </h1>
               <p className="text-white/85 text-base md:text-lg leading-relaxed max-w-md">
                 Жижиг илгээмж, том ачаа, хүүхдийн хүргэлт — нэг апп-аас захиалж, хүргэгчээ газрын зураг дээр хянаарай.
@@ -257,7 +257,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
                   type="button"
                   whileTap={{ scale: 0.98 }}
                   onClick={() => onStart("customer")}
-                  className="w-full h-14 min-h-14 bg-[var(--brand)] text-white rounded-2xl flex items-center justify-center gap-2 font-bold text-base hover:brightness-105 transition"
+                  className="w-full h-14 min-h-14 bg-[var(--lime)] text-[var(--lime-foreground)] rounded-2xl flex items-center justify-center gap-2 font-bold text-base hover:brightness-105 transition"
                 >
                   {hasSession ? "Үргэлжлүүлэх" : "Захиалга өгөх"} <ArrowRight className="w-5 h-5" />
                 </motion.button>
@@ -376,7 +376,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
         {/* ── Хүргэгч болох ── */}
         {!hasSession && (
           <section id="couriers" className="py-4 md:py-8 scroll-mt-4">
-            <div className="rounded-2xl bg-[#16181d] text-white p-6 md:p-12 grid md:grid-cols-2 gap-8 md:gap-12 md:items-center">
+            <div className="rounded-2xl bg-[#173d2e] text-white p-6 md:p-12 grid md:grid-cols-2 gap-8 md:gap-12 md:items-center">
               <div>
                 <h2 className="text-white mt-2" style={{ fontWeight: 700, fontSize: "clamp(1.6rem, 3.6vw, 2.25rem)", lineHeight: 1.12, letterSpacing: "-0.025em", textWrap: "balance" }}>
                   Чөлөөт цагаараа хүргэлт хийж орлого ол
@@ -396,7 +396,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
                 <button
                   type="button"
                   onClick={() => onStart("courier")}
-                  className="mt-5 w-full md:w-auto inline-flex items-center justify-center gap-2 min-h-14 bg-white text-[#16181d] font-bold px-6 rounded-2xl hover:bg-white/90 transition-colors"
+                  className="mt-5 w-full md:w-auto inline-flex items-center justify-center gap-2 min-h-14 bg-white text-[#17291f] font-bold px-6 rounded-2xl hover:bg-white/90 transition-colors"
                 >
                   Хүргэгчээр бүртгүүлэх <ArrowRight className="w-4 h-4" />
                 </button>
@@ -429,7 +429,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
       </main>
 
       {/* ── Footer ── */}
-      <footer className="bg-[#0b0d12] text-white/75">
+      <footer className="bg-[#0c1310] text-white/75">
         <div className="max-w-6xl mx-auto px-5 md:px-8 py-10 grid gap-x-6 gap-y-8 grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr]">
           <div className="space-y-4 col-span-2 md:col-span-1">
             <Logo textColor="#fff" />

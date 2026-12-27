@@ -251,7 +251,7 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
                         </div>
                       </div>
                       <div className="flex gap-2 items-start text-sm">
-                        <MapPin className="w-3.5 h-3.5 text-primary mt-0.5 shrink-0" />
+                        <MapPin className="w-3.5 h-3.5 text-[var(--logo)] mt-0.5 shrink-0" />
                         <div>
                           <p className="text-xs text-muted-foreground">Хүргэх хаяг</p>
                           <p className="text-foreground">{order.toAddress}</p>
@@ -400,7 +400,7 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
                                 setAssigningId(null);
                               }
                             }}
-                            className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm hover:bg-primary/90 transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+                            className="flex-1 bg-primary text-primary-foreground py-2.5 rounded-xl text-sm hover:bg-primary/90 transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
                             style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
                           >
                             {assigningId === order.id ? <Spinner className="w-4 h-4" /> : <>Үнэ илгээх <CheckCircle className="w-4 h-4" /></>}
@@ -466,7 +466,7 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
                                       setAssigningId(null);
                                     }
                                   }}
-                                  className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl transition-colors disabled:opacity-60 ${p.status === "working" ? "bg-primary text-white hover:bg-primary/90" : "bg-card border border-border hover:border-primary/50"}`}
+                                  className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl transition-colors disabled:opacity-60 ${p.status === "working" ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-card border border-border hover:border-primary/50"}`}
                                 >
                                   <div className="flex items-center gap-2">
                                     <span className="text-lg">{VEHICLE_ICON[c.vehicle]}</span>

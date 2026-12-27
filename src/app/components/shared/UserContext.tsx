@@ -51,7 +51,7 @@ interface UserContextValue {
 
 const ACCENT_KEY = "hvrgelt_accent";
 const THEME_KEY = "hvrgelt_theme";
-const ACCENT_COLORS: AccentColor[] = ["orange", "blue", "green", "violet"];
+const ACCENT_COLORS: AccentColor[] = ["green", "orange", "blue", "violet"];
 
 const UserContext = createContext<UserContextValue | null>(null);
 
@@ -66,7 +66,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   });
   const [accentColor, setAccentColorState] = useState<AccentColor>(() => {
     const saved = localStorage.getItem(ACCENT_KEY) as AccentColor | null;
-    return saved && ACCENT_COLORS.includes(saved) ? saved : "orange";
+    return saved && ACCENT_COLORS.includes(saved) ? saved : "green";
   });
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [photoUrl, setPhotoState] = useState<string | null>(null);
@@ -88,7 +88,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
     for (const c of ACCENT_COLORS) root.classList.remove(`accent-${c}`);
-    if (accentColor !== "orange") root.classList.add(`accent-${accentColor}`);
+    if (accentColor !== "green") root.classList.add(`accent-${accentColor}`);
   }, [accentColor]);
 
   function toggleTheme() {

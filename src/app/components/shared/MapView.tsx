@@ -55,9 +55,12 @@ function readLayer(): boolean {
 
 /** Сонгосон брэнд өнгө (Тохиргоо → Өнгө) — тэмдэг, маршрутын шугамд */
 export function brandColor(): string {
-  if (typeof document === "undefined") return "#e8531c";
-  return getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#e8531c";
+  if (typeof document === "undefined") return "#205740";
+  return getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#205740";
 }
+
+/** Хүргэх цэг: ногоон авах цэгтэй андуурахгүйн тулд үргэлж логоны улбар шар */
+const DEST = "#ff6028";
 
 /** Апп доторх маршрутын дүрстэй ижил: ногоон цэг → брэнд өнгийн тэмдэг, хүргэгч */
 export function markerSvg(kind: MarkerKind, color = brandColor()): { svg: string; size: [number, number]; anchor: [number, number] } {
@@ -70,7 +73,7 @@ export function markerSvg(kind: MarkerKind, color = brandColor()): { svg: string
   }
   if (kind === "to") {
     return {
-      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="38" viewBox="0 0 30 38"><path d="M15 1C7.3 1 1.5 6.8 1.5 14.2 1.5 24 15 37 15 37s13.5-13 13.5-22.8C28.5 6.8 22.7 1 15 1z" fill="${color}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>`,
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="38" viewBox="0 0 30 38"><path d="M15 1C7.3 1 1.5 6.8 1.5 14.2 1.5 24 15 37 15 37s13.5-13 13.5-22.8C28.5 6.8 22.7 1 15 1z" fill="${DEST}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>`,
       size: [30, 38],
       anchor: [15, 37],
     };

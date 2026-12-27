@@ -12,90 +12,99 @@
   --font-display: 'Onest', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-code: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-  --brand: #ff6028;
-  --brand-strong: #d9480f;
+  --brand: #205740;
+  --brand-strong: #17402f;
+  /* Лого, хүргэх цэгийн тэмдэг: өнгөний загвараас хамаарахгүй */
+  --logo: #ff6028;
+  /* Бараан дэвсгэр дээрх тод өнгө (нүүр хуудас) */
+  --lime: #ddfc8e;
+  --lime-foreground: #17291f;
+  /* Төлбөрийн бараан хэсэг ба доторх товч */
+  --pay: #173d2e;
+  --pay-action: #ddfc8e;
+  --pay-action-foreground: #17291f;
 
-  --background: #f7f5f2;
-  --foreground: #16181d;
+  --background: #f6f8f2;
+  --foreground: #17291f;
   --card: #ffffff;
-  --card-foreground: #16181d;
+  --card-foreground: #17291f;
   --popover: #ffffff;
-  --popover-foreground: #16181d;
-  --primary: #ff6028;
+  --popover-foreground: #17291f;
+  --primary: #205740;
   --primary-foreground: #ffffff;
-  --secondary: #efece7;
-  --secondary-foreground: #16181d;
-  --muted: #efece7;
-  --muted-foreground: #646976;
-  --accent: #ff6028;
+  --secondary: #e8f0e4;
+  --secondary-foreground: #17291f;
+  --muted: #e8f0e4;
+  --muted-foreground: #56665c;
+  --accent: #205740;
   --accent-foreground: #ffffff;
   --destructive: #d92d20;
   --destructive-foreground: #ffffff;
   --success: #12a150;
-  --border: rgba(22, 24, 29, 0.09);
+  --border: #d5dfd2;
   --input: transparent;
-  --input-background: #f3f1ed;
-  --switch-background: #d9d5ce;
+  --input-background: #eff4ec;
+  --switch-background: #cbd8c8;
   --font-weight-medium: 600;
   --font-weight-normal: 400;
-  --ring: #ff6028;
+  --ring: #205740;
   /* Картын булан — 16px. rounded-lg / xl / 2xl / 4xl энэ токеныг авна. */
   --radius: 1rem;
-  --shadow-card: 0 1px 2px rgba(22, 24, 29, 0.05);
+  --shadow-card: 0 1px 2px rgba(23, 41, 31, 0.05);
   --map-filter: none;
 
-  --chart-1: #ff6028;
+  --chart-1: #205740;
   --chart-2: #12a150;
   --chart-3: #2563eb;
   --chart-4: #f59e0b;
   --chart-5: #8b5cf6;
   --sidebar: #ffffff;
-  --sidebar-foreground: #16181d;
-  --sidebar-primary: #ff6028;
+  --sidebar-foreground: #17291f;
+  --sidebar-primary: #205740;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #efece7;
-  --sidebar-accent-foreground: #16181d;
-  --sidebar-border: rgba(22, 24, 29, 0.09);
-  --sidebar-ring: #ff6028;
+  --sidebar-accent: #e8f0e4;
+  --sidebar-accent-foreground: #17291f;
+  --sidebar-border: #d5dfd2;
+  --sidebar-ring: #205740;
 }
 
 .dark {
-  --brand: #ff6028;
-  --brand-strong: #ff8a5c;
+  --brand: #ddfc8e;
+  --brand-strong: #b5d968;
 
-  --background: #0b0d12;
+  --background: #0c1310;
   --foreground: #f2f3f5;
-  --card: #14171f;
+  --card: #15201a;
   --card-foreground: #f2f3f5;
-  --popover: #14171f;
+  --popover: #15201a;
   --popover-foreground: #f2f3f5;
-  --primary: #ff6a33;
-  --primary-foreground: #ffffff;
-  --secondary: #1c2029;
+  --primary: #c8ec78;
+  --primary-foreground: #17291f;
+  --secondary: #1e2c24;
   --secondary-foreground: #f2f3f5;
-  --muted: #1c2029;
-  --muted-foreground: #8b91a1;
-  --accent: #ff6a33;
-  --accent-foreground: #ffffff;
+  --muted: #1e2c24;
+  --muted-foreground: #93a499;
+  --accent: #c8ec78;
+  --accent-foreground: #17291f;
   --destructive: #f04438;
   --destructive-foreground: #ffffff;
   --success: #32d583;
   --border: rgba(255, 255, 255, 0.08);
   --input: transparent;
-  --input-background: #1c2029;
-  --switch-background: #2c3240;
-  --ring: #ff6a33;
+  --input-background: #1e2c24;
+  --switch-background: #33463b;
+  --ring: #c8ec78;
   --shadow-card: none;
   --map-filter: invert(1) hue-rotate(180deg) brightness(0.85);
-  --sidebar: #14171f;
+  --sidebar: #15201a;
   --sidebar-foreground: #f2f3f5;
-  --sidebar-accent: #1c2029;
+  --sidebar-accent: #1e2c24;
   --sidebar-accent-foreground: #f2f3f5;
   --sidebar-border: rgba(255, 255, 255, 0.08);
 }
 
-/* Цайвар горимд улбар шар жижиг бичиг уншигдахуйц бараан өнгөөр (товч, дэвсгэр тод хэвээр) */
-:root:not(.dark):not(.accent-blue):not(.accent-green):not(.accent-violet) .text-primary { color: var(--brand-strong) }
+/* Улбар шар загвар дээр жижиг бичиг уншигдахуйц бараан өнгөөр (товч, дэвсгэр тод хэвээр) */
+:root.accent-orange:not(.dark) .text-primary { color: var(--brand-strong) }
 
 /* Цайвар горимд картууд дэвсгэрээс зөөлөн тодорно */
 :root:not(.dark) .bg-card {
@@ -129,14 +138,19 @@
 }
 
 /* ── Accent color themes — сонголттой брэнд өнгө (Тохиргоо хуудаснаас сонгоно) ── */
-:root.accent-blue,  .light-mode.accent-blue   { --primary: #2563eb; --accent: #2563eb; --ring: #2563eb; }
-.dark.accent-blue                              { --primary: #3b82f6; --accent: #3b82f6; --ring: #3b82f6; }
+/* Үндсэн нь ногоон (:root / .dark). Эдгээр загварт төлбөрийн хэсэг хар саарал хэвээр */
+.accent-orange, .accent-blue, .accent-violet {
+  --pay: #16181d; --pay-action: var(--primary); --pay-action-foreground: #ffffff;
+  --primary-foreground: #ffffff; --accent-foreground: #ffffff;
+}
+:root.accent-orange, .light-mode.accent-orange { --brand: #ff6028; --brand-strong: #d9480f; --primary: #ff6028; --accent: #ff6028; --ring: #ff6028; }
+.dark.accent-orange                            { --brand: #ff6028; --brand-strong: #ff8a5c; --primary: #ff6a33; --accent: #ff6a33; --ring: #ff6a33; }
 
-:root.accent-green, .light-mode.accent-green  { --primary: #0e9f6e; --accent: #0e9f6e; --ring: #0e9f6e; }
-.dark.accent-green                             { --primary: #10b981; --accent: #10b981; --ring: #10b981; }
+:root.accent-blue, .light-mode.accent-blue     { --brand: #2563eb; --brand-strong: #1d4ed8; --primary: #2563eb; --accent: #2563eb; --ring: #2563eb; }
+.dark.accent-blue                              { --brand: #3b82f6; --brand-strong: #93c5fd; --primary: #3b82f6; --accent: #3b82f6; --ring: #3b82f6; }
 
-:root.accent-violet, .light-mode.accent-violet { --primary: #7c3aed; --accent: #7c3aed; --ring: #7c3aed; }
-.dark.accent-violet                             { --primary: #a78bfa; --accent: #a78bfa; --ring: #a78bfa; }
+:root.accent-violet, .light-mode.accent-violet { --brand: #7c3aed; --brand-strong: #6d28d9; --primary: #7c3aed; --accent: #7c3aed; --ring: #7c3aed; }
+.dark.accent-violet                            { --brand: #a78bfa; --brand-strong: #c4b5fd; --primary: #a78bfa; --accent: #a78bfa; --ring: #a78bfa; --primary-foreground: #17291f; --accent-foreground: #17291f; --pay-action-foreground: #17291f; }
 
 @theme inline {
   --font-sans: var(--font-body);
@@ -331,3 +345,6 @@ button, a { touch-action: manipulation; }
 @keyframes hv-bob { 50% { transform: translateY(-4px); } }
 @keyframes hv-dot { 50% { opacity: 0.25; } }
 @keyframes hv-leg { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+
+/* Төлбөрийн бараан хэсэг доторх үндсэн товч */
+.pay-bar .bg-primary { background-color: var(--pay-action); color: var(--pay-action-foreground); }
