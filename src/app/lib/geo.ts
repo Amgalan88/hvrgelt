@@ -147,14 +147,23 @@ export function watchCourierLocation(courierId: string, onChange: (loc: CourierL
 export function watchAllCourierLocations(onChange: (all: Map<string, CourierLocation>) => void): () => void {
   let alive = true;
   const all = new Map<string, CourierLocation>();
-  supabase
-    .from("courier_locations")
-    .select("*")
-    .then(({ data }) => {
-      if (!alive || !data) return;
-      for (const r of data) all.set(r.courier_id, rowToLocation(r));
-      onChange(new Map(all));
-    });
+  const load = () =>
+    supabase
+      .from("courier_locations")
+      .select("*")
+      .then(({ data }) => {
+        if (!alive || !data) return;
+        for (const r of data) {
+          const old = all.get(r.courier_id);
+          if (!old || new Date(r.updated_at) >= new Date(old.updatedAt)) all.set(r.courier_id, rowToLocation(r));
+        }
+        onChange(new Map(all));
+      });
+  void load();
+  // Realtime холболт тасарсан ч байршил хоцрохгүй
+  const poll = setInterval(() => {
+    if (document.visibilityState === "visible") void load();
+  }, 60_000);
   const channel = supabase
     .channel("courier-loc-all")
     .on("postgres_changes", { event: "*", schema: "public", table: "courier_locations" }, (payload) => {
@@ -166,6 +175,7 @@ export function watchAllCourierLocations(onChange: (all: Map<string, CourierLoca
     .subscribe();
   return () => {
     alive = false;
+    clearInterval(poll);
     supabase.removeChannel(channel);
   };
 }

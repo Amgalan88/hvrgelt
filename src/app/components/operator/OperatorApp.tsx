@@ -1,6 +1,8 @@
 import { StatStrip } from "../shared/StatStrip";
 import { NotifyCard } from "../shared/NotifyCard";
-import { routeUrl } from "../../lib/geo";
+import { distanceKm, isLatLng, routeUrl } from "../../lib/geo";
+import { byAssignPriority, PRESENCE_LABEL } from "../../lib/courierPresence";
+import { CourierMap, seenText, useCourierPresence } from "./CourierMap";
 import { roadKm } from "../../lib/pricing";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
 import { RoleHeader, HeaderIconButton } from "../shared/RoleHeader";
@@ -71,6 +73,19 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
   const [priceInput, setPriceInput] = useState("5000");
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const { theme, toggleTheme } = useUser();
+  const presence = useCourierPresence(couriers, orders);
+
+  /** Томилох жагсаалт — ажилд гарсан, авах цэгт ойр нь эхэнд */
+  function assignable(order: Order) {
+    const pickup = order.fromLat != null && order.fromLng != null ? { lat: order.fromLat, lng: order.fromLng } : null;
+    return couriers
+      .filter((c) => c.verified !== false && presence.has(c.id))
+      .map((c) => {
+        const p = presence.get(c.id)!;
+        return { c, p, status: p.status, km: pickup && p.loc && p.fresh && isLatLng(p.loc) ? distanceKm(pickup, p.loc) : null };
+      })
+      .sort(byAssignPriority);
+  }
   const [helpOpen, setHelpOpen] = useFirstVisitHelp("operator");
   const [exportOpen, setExportOpen] = useState(false);
 
@@ -132,18 +147,8 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
           ]}
         />
 
-        {/* Courier strip */}
-        <div>
-          <p className="text-xs text-muted-foreground mb-2">Хүргэгчдийн байдал</p>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {couriers.map((c) => (
-              <div key={c.id} className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs bg-secondary border-border text-foreground">
-                <span>{VEHICLE_ICON[c.vehicle]}</span>
-                <span>{c.name.split(".")[1]?.trim() ?? c.name}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        {/* Хүргэгчдийн төлөв, сүүлийн байршил */}
+        <CourierMap couriers={couriers} orders={orders} presence={presence} />
 
         {/* Filter tabs */}
         <div className="flex gap-1 bg-secondary/50 p-1 rounded-xl">
@@ -439,9 +444,7 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
                           </p>
                         ) : (
                           <div className="space-y-1.5">
-                            {couriers
-                              .filter((c) => c.verified !== false)
-                              .map((c) => (
+                            {assignable(order).map(({ c, p, km }) => (
                                 <button
                                   key={c.id}
                                   disabled={assigningId === order.id}
@@ -454,13 +457,13 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
                                       setAssigningId(null);
                                     }
                                   }}
-                                  className="w-full flex items-center justify-between bg-primary text-white px-4 py-2.5 rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-60"
+                                  className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl transition-colors disabled:opacity-60 ${p.status === "working" ? "bg-primary text-white hover:bg-primary/90" : "bg-card border border-border hover:border-primary/50"}`}
                                 >
                                   <div className="flex items-center gap-2">
                                     <span className="text-lg">{VEHICLE_ICON[c.vehicle]}</span>
                                     <div className="text-left">
                                       <p className="text-sm font-medium">{c.name}</p>
-                                      <p className="text-xs opacity-70">★{c.rating} · {c.vehicle} · {c.available ? "сул" : "завгүй"}</p>
+                                      <p className="text-xs opacity-80">{PRESENCE_LABEL[p.status]}{km != null ? ` · авах цэгээс ${km.toFixed(1)} км` : ""} · {p.loc ? `байршил ${seenText(p)}` : seenText(p)}</p>
                                     </div>
                                   </div>
                                   <div className="flex items-center gap-1.5">
