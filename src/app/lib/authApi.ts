@@ -1,4 +1,4 @@
-// Нэвтрэлтийн сервер (api/auth.ts) рүү хандах. PIN, нууц үгийг апп
+// Нэвтрэлтийн сервер (api/auth.ts) рүү хандах. Нууц үгийг апп
 // хэзээ ч DB-ээс уншиж харьцуулахгүй — зөвхөн сервер шалгана. Амжилттай
 // бол Supabase session-ийг supabase клиентэд тавьж, дараагийн бүх
 // хүсэлт (realtime ч мөн) хэрэглэгчийн эрхээр явна.
@@ -46,15 +46,19 @@ export async function applySession(r: AuthResult) {
 
 export const authLookup = (phone: string) => call("lookup", { phone });
 export const authLogin = (phone: string, key: string) => call("login", { phone, key });
-export const authSetup = (phone: string, oldKey: string, method: "pin" | "pattern", key: string) => call("setup", { phone, oldKey, method, key });
-export const authRegister = (data: { role: "customer" | "courier"; name: string; phone: string; vehicle?: string; method: "pin" | "pattern"; key: string; verificationId?: string }) =>
+export const authSetup = (phone: string, oldKey: string, key: string) => call("setup", { phone, oldKey, key });
+export const authRegister = (data: { role: "customer" | "courier"; name: string; phone: string; vehicle?: string; key: string; verificationId?: string }) =>
   call("register", data);
-export const authResetPin = (data: { phone: string; verificationId: string; method: "pin" | "pattern"; key: string }) =>
-  call("reset-pin", data);
+export const authResetPassword = (data: { phone: string; verificationId: string; key: string }) => call("reset-password", data);
 export const authSetPhone = (phone: string, verificationId: string) =>
   call("set-phone", { phone, verificationId }, true);
 export const authAdminPhone = (id: string, phone: string) => call("admin-phone", { id, phone }, true);
-export const authChange = (method: "pin" | "pattern", key: string) => call("change", { method, key }, true);
+/** Нууц үгээ солих. Амжилттай бол бусад төхөөрөмжийг гаргана */
+export async function authChange(oldKey: string, key: string): Promise<AuthResult> {
+  const r = await call("change", { oldKey, key }, true);
+  if (r.ok) await supabase.auth.signOut({ scope: "others" }).catch(() => {});
+  return r;
+}
 export const authAdminSet = (table: "operators" | "couriers" | "partners", id: string, password: string) =>
   call("admin-set", { table, id, password }, true);
 export const authAdminReset = (id: string) => call("admin-reset", { id }, true);

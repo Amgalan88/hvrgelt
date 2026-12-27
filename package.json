@@ -7,7 +7,7 @@
     "build": "vite build",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test --test-concurrency=1 server/phone-verification.test.ts"
+    "test": "tsx --test --test-concurrency=1 server/phone-verification.test.ts server/auth.test.ts"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",

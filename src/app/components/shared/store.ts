@@ -1,5 +1,5 @@
 import { DEFAULT_TARIFF, TARIFF_SETTINGS_KEY, parseTariff, type Tariff } from "../../lib/pricing";
-import { authLookup, authChange, authAdminSet, authAdminReset, authAdminPhone } from "../../lib/authApi";
+import { authLookup, authAdminSet, authAdminReset, authAdminPhone } from "../../lib/authApi";
 import type { Vehicle } from "../../lib/vehicles";
 import { createMockInvoice, type QpayBank } from "../../lib/mockQpay";
 import { useState, useCallback, useEffect } from "react";
@@ -39,15 +39,11 @@ export interface PaymentIntent {
 }
 
 // ── Auth method types ─────────────────────────────────────────────────
-export type AuthMethod = "pin" | "pattern" | "password" | "reset";
+/** pass = өөрийн нууц үг, password = админ өгсөн, pin/pattern = хуучин */
+export type AuthMethod = "pass" | "password" | "reset" | "pin" | "pattern";
 
 export interface AccountLookup {
-  role: "customer" | "operator" | "courier" | "superadmin" | "partner";
-  id: string;
-  name: string;
   authMethod: AuthMethod;
-  /** Хуучин — нууц утга апп руу ирэхгүй болсон */
-  authKey?: string;
 }
 
 // ── Static account types ──────────────────────────────────────────────
@@ -94,7 +90,7 @@ export interface CustomerAccount {
   id: string;
   name: string;
   phone: string;
-  authMethod: "pin" | "pattern" | "reset";
+  authMethod: AuthMethod;
   authKey: string;
   createdAt: string;
 }
@@ -459,13 +455,13 @@ export function useStore() {
   // андуураад дахин бүртгүүлэх шаардлагатай мэт харагдахаас сэргийлж,
   // алдааг зааж throw хийнэ — LoginPage үүнийг "олдсонгүй"-гээс ялгаж харна.
   const resolveByPhone = useCallback(async (rawPhone: string): Promise<AccountLookup | null> => {
-    // Сервер хайна — PIN, нууц үг апп руу ирэхгүй
+    // Сервер хайна — нууц үг, нэр, үүрэг апп руу ирэхгүй
     const r = await authLookup(normalizePhone(rawPhone));
     // Зөвхөн сервер тодорхой "олдсонгүй" гэвэл бүртгүүлэх рүү — 404 (локал vite dev-д /api байхгүй),
     // 403/429, JSON биш хариу зэргийг "бүртгэлгүй" гэж андуурвал бүртгэлтэй хүнээс нэр асууна
     if (r.status !== 200 || typeof r.found !== "boolean") throw new Error(r.error ?? "network");
-    if (!r.found || !r.role || !r.id) return null;
-    return { role: r.role, id: r.id, name: r.name ?? "", authMethod: (r.authMethod ?? "pin") as AuthMethod };
+    if (!r.found) return null;
+    return { authMethod: (r.authMethod ?? "password") as AuthMethod };
   }, []);
 
   // ── Orders ──────────────────────────────────────────────────────────
@@ -848,18 +844,9 @@ export function useStore() {
     [refreshFeedback],
   );
 
-  // ── Auth: customer changes PIN/Pattern in settings (сервер шифрлэнэ) ─
-  const updateCustomerAuth = useCallback(
-    async (_id: string, authMethod: "pin" | "pattern", authKey: string) => {
-      const r = await authChange(authMethod, authKey);
-      if (!r.ok) throw new Error(r.error ?? "Хадгалж чадсангүй. Дахин нэвтэрч оролдоно уу.");
-    },
-    [],
-  );
-
-  // ── Superadmin: PIN/Pattern мартсан хэрэглэгчийн нууцлалыг цэвэрлэх ─
-  // Дараагийн нэвтрэлт дээр (утсаар баталгаажуулсны дараа) хэрэглэгч
-  // шинэ PIN/Pattern-аа шууд тохируулна.
+  // ── Superadmin: нууц үгээ мартсан хэрэглэгчийнхийг цэвэрлэх ─
+  // Дараагийн нэвтрэлт дээр хэрэглэгч SMS-ээр
+  // баталгаажуулаад шинэ нууц үгээ тохируулна.
   const resetCustomerAuth = useCallback(
     async (id: string) => {
       const r = await authAdminReset(id);
@@ -1174,7 +1161,6 @@ export function useStore() {
     setCourierOnline,
     deletePartner,
     resolveByPhone,
-    updateCustomerAuth,
     resetCustomerAuth,
   };
 }
