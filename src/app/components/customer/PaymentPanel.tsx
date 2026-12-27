@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { QrCode, Loader2, CheckCircle, RefreshCw, FlaskConical, X, AlertTriangle, Phone } from "lucide-react";
 import { PHONES } from "../../lib/contact";
+import { DeliveryTimer, PayBar } from "../shared/PayBar";
 import type { Order } from "../shared/types";
 import type { PaymentIntent } from "../shared/store";
 import type { QpayBank } from "../../lib/mockQpay";
@@ -84,11 +85,9 @@ export function PaymentPanel({ order, createPayment, checkPayment, test = false,
 
   return (
     <div className="space-y-3">
-      <div className="bg-primary/10 border border-primary/30 rounded-2xl p-4 text-center">
-        <p className="text-xs text-muted-foreground">Төлөх дүн</p>
-        <p className="text-3xl font-bold text-primary mt-0.5 tabular">₮{order.price.toLocaleString()}</p>
-        <p className="text-xs text-muted-foreground mt-1">Төлбөр орсны дараа хүргэгч хуваарилагдана</p>
-      </div>
+      <PayBar label="Нийт төлбөр" amount={order.price} aside={{ label: "Хүргэлтийн цаг", value: <DeliveryTimer /> }}>
+        <p className="text-sm text-white/75">Төлбөр баталгаажмагц цаг тоолж, хүргэгч хуваарилагдана.</p>
+      </PayBar>
 
       {loading ? (
         <div className="bg-card border border-border rounded-2xl p-8 flex flex-col items-center gap-3">

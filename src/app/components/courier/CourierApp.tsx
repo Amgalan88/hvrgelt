@@ -1,3 +1,7 @@
+import { StepPills } from "../shared/StepPills";
+import { OrderScene } from "../shared/OrderScene";
+import { DeliveryTimer, PayBar } from "../shared/PayBar";
+import { VoicePlayer } from "../shared/VoiceNote";
 import { StatStrip } from "../shared/StatStrip";
 import { NotifyCard } from "../shared/NotifyCard";
 import { RoleHeader } from "../shared/RoleHeader";
@@ -20,6 +24,8 @@ import { navigateUrl, watchAllCourierLocations, type CourierLocation } from "../
 import { offerFor, type DispatchCourier } from "../../lib/dispatch";
 import { OfferCards, type Offer } from "./OfferCards";
 import { CourierOnboarding } from "./CourierOnboarding";
+
+const COURIER_STEPS = ["Авах", "Хүргэх", "Дуусгах"] as const;
 
 const COURIER_HELP_STEPS = [
   "«Ажилд гарах»-ыг асаана — байршлаа илгээхийг зөвшөөрнө.",
@@ -345,6 +351,9 @@ export function CourierApp({ orders, courierId, courierName, courierInfo, accoun
                     </div>
 
                     <div className="p-4 space-y-4">
+                      <StepPills steps={COURIER_STEPS} current={isAssigned ? 0 : 1} label="Хүргэлтийн шат" />
+                      {activeOrders.length === 1 && <OrderScene kind={isAssigned ? "pickup" : "dropoff"} />}
+
                       {/* Route */}
                       <div className="space-y-3">
                         <div className="flex gap-3 items-start">
@@ -377,6 +386,9 @@ export function CourierApp({ orders, courierId, courierName, courierInfo, accoun
                           </div>
                         </div>
                       </div>
+
+                      <VoicePlayer url={order.fromVoiceUrl} label="Авах хаягийн дуут тайлбар" />
+                      <VoicePlayer url={order.toVoiceUrl} label="Хүргэх хаягийн дуут тайлбар" />
 
                       {/* Service type */}
                       {serviceById(order.serviceId) && (
@@ -447,52 +459,50 @@ export function CourierApp({ orders, courierId, courierName, courierInfo, accoun
                         </p>
                       )}
 
-                      {/* Price */}
-                      <div className="flex items-center justify-between bg-secondary/50 rounded-xl px-3 py-2">
-                        <span className="text-xs text-muted-foreground">Таны орлого</span>
-                        <span className="font-bold text-primary font-mono" style={{ fontFamily: "var(--font-display)" }}>
-                          ₮{Math.round(order.price * 0.8).toLocaleString()}
-                        </span>
-                      </div>
-
-                      {/* ACTION BUTTONS — MINIMAL */}
-                      <div className="flex gap-2">
-                        <a
-                          href={
-                            isAssigned
-                              ? navigateUrl(order.fromLat != null ? { lat: order.fromLat, lng: order.fromLng! } : null, order.fromDetail || order.fromAddress)
-                              : navigateUrl(order.toLat != null ? { lat: order.toLat, lng: order.toLng! } : null, order.toDetail || order.toAddress)
-                          }
-                          aria-label={isAssigned ? "Авах цэг рүү чиглэл" : "Хүргэх цэг рүү чиглэл"}
-                          className="flex items-center gap-1.5 border border-border px-3 py-3 rounded-xl text-sm text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <Navigation className="w-4 h-4" />
-                        </a>
-
-                        {isAssigned && (
-                          <button
-                            onClick={() => { setConfirmId(order.id); setConfirmAction("авах"); }}
-                            className="flex-1 bg-amber-500 text-white py-3 rounded-xl font-medium hover:bg-amber-600 transition-colors flex items-center justify-center gap-2"
-                            style={{ fontFamily: "var(--font-display)" }}
+                      {/* Орлого, хүргэлтийн цаг, дараагийн үйлдэл */}
+                      <PayBar
+                        label="Таны орлого"
+                        amount={Math.round(order.price * 0.8)}
+                        aside={order.searchingSince ? { label: "Хүргэлтийн цаг", value: <DeliveryTimer since={order.searchingSince} /> } : undefined}
+                      >
+                        <div className="flex gap-2">
+                          <a
+                            href={
+                              isAssigned
+                                ? navigateUrl(order.fromLat != null ? { lat: order.fromLat, lng: order.fromLng! } : null, order.fromDetail || order.fromAddress)
+                                : navigateUrl(order.toLat != null ? { lat: order.toLat, lng: order.toLng! } : null, order.toDetail || order.toAddress)
+                            }
+                            aria-label={isAssigned ? "Авах цэг рүү чиглэл" : "Хүргэх цэг рүү чиглэл"}
+                            className="flex items-center gap-1.5 justify-center min-w-13 min-h-13 rounded-xl bg-white/12 text-white hover:bg-white/20 transition-colors"
+                            target="_blank"
+                            rel="noreferrer"
                           >
-                            <CheckCircle className="w-4 h-4" />
-                            Ачаа авлаа
-                          </button>
-                        )}
-
-                        {isPicked && (
-                          <button
-                            onClick={() => { setConfirmId(order.id); setConfirmAction("хүргэх"); }}
-                            className="flex-1 bg-primary text-white py-3 rounded-xl font-medium hover:bg-primary/90 transition-colors flex items-center justify-center gap-2"
-                            style={{ fontFamily: "var(--font-display)" }}
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                            Хүргэлт дуусгах
-                          </button>
-                        )}
-                      </div>
+                            <Navigation className="w-4 h-4" />
+                          </a>
+  
+                          {isAssigned && (
+                            <button
+                              onClick={() => { setConfirmId(order.id); setConfirmAction("авах"); }}
+                              className="flex-1 bg-primary text-primary-foreground min-h-13 rounded-xl font-bold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2"
+                              style={{ fontFamily: "var(--font-display)" }}
+                            >
+                              <CheckCircle className="w-4 h-4" />
+                              Ачаа авлаа
+                            </button>
+                          )}
+  
+                          {isPicked && (
+                            <button
+                              onClick={() => { setConfirmId(order.id); setConfirmAction("хүргэх"); }}
+                              className="flex-1 bg-primary text-primary-foreground min-h-13 rounded-xl font-bold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2"
+                              style={{ fontFamily: "var(--font-display)" }}
+                            >
+                              <CheckCircle className="w-4 h-4" />
+                              Хүргэлт дуусгах
+                            </button>
+                          )}
+                        </div>
+                      </PayBar>
                     </div>
                   </div>
                 );

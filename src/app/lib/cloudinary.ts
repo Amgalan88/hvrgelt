@@ -26,3 +26,14 @@ export async function uploadToCloudinary(file: File): Promise<string> {
   const data = await res.json();
   return data.secure_url as string;
 }
+
+/** Дуут тайлбар: Cloudinary аудиог "video" төрлөөр хадгалдаг */
+export async function uploadAudioToCloudinary(blob: Blob): Promise<string> {
+  if (!CLOUD_NAME || !UPLOAD_PRESET) throw new Error("Cloudinary тохиргоо дутуу байна.");
+  const form = new FormData();
+  form.append("file", blob, blob.type.includes("mp4") ? "voice.m4a" : "voice.webm");
+  form.append("upload_preset", UPLOAD_PRESET);
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/video/upload`, { method: "POST", body: form });
+  if (!res.ok) throw new Error("Бичлэг байршуулахад алдаа гарлаа.");
+  return (await res.json()).secure_url as string;
+}

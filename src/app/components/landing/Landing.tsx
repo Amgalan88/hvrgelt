@@ -1,3 +1,4 @@
+import { OrderScene } from "../shared/OrderScene";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { InstallButton } from "../shared/InstallApp";
 import { motion } from "motion/react";
@@ -31,7 +32,7 @@ const FACTS: { icon: LucideIcon; title: string; body: string }[] = [
 ];
 
 const STEPS = [
-  { title: "Хаягаа оруулна", body: "Юу, хаанаас, хаашаа хүргэхээ гурван асуултаар хэлнэ. Газрын зураг дээр цэгээ заавал хүргэгч шууд олно." },
+  { title: "Хаягаа оруулна", body: "Юу, хаанаас, хаашаа хүргэхээ хоёр алхмаар оруулна. Газрын зураг дээр цэгээ заавал хүргэгч шууд олно." },
   { title: "Үнээ зөвшөөрнө", body: "Оператор үнийг тогтооно. Та апп дээрээ зөвшөөрч төлбөрөө хийнэ." },
   { title: "Хүргэгч ирнэ", body: "Чөлөөтэй хүргэгч томилогдож ачааг авна. Хаана явааг газрын зураг дээр харна." },
   { title: "Хүлээн авна", body: "Хүргэгдсэний дараа хүргэгчээ үнэлж, санал хүсэлтээ үлдээнэ." },
@@ -61,7 +62,7 @@ function InstagramIcon() {
 
 /** Апп-ын жинхэнэ эхний дэлгэцийн жижигрүүлсэн загвар — hero-д бүтээгдэхүүнээ харуулна */
 function PhonePreview() {
-  const rows = ACTIVE_SERVICES.slice(0, 5);
+  const rows = ACTIVE_SERVICES.slice(0, 3);
   return (
     <div className="relative ml-auto w-[280px] rounded-2xl bg-[#0b0d12] p-[10px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] ring-1 ring-white/10" aria-hidden>
       <div className="rounded-2xl overflow-hidden bg-[#f7f5f2] text-[#16181d]">
@@ -74,32 +75,29 @@ function PhonePreview() {
           <LogoMark size={22} />
           <span className="text-sm font-extrabold tracking-tight">Дархан <span style={{ color: "#ff6028" }}>хүргэлт</span></span>
         </div>
-        <div className="px-4 pt-1.5">
-          <div className="grid grid-cols-4 gap-1">
-            <span className="h-[3px] rounded-full bg-[#ff6028]" />
-            <span className="h-[3px] rounded-full bg-[#d9d5ce]" />
-            <span className="h-[3px] rounded-full bg-[#d9d5ce]" />
-            <span className="h-[3px] rounded-full bg-[#d9d5ce]" />
+        <div className="px-4 pt-1.5 pb-4 space-y-2.5">
+          <div className="flex gap-1">
+            {["1. Авах", "2. Хүргэх", "3. Батлах"].map((t, i) => (
+              <span key={t} className={`flex-1 py-1.5 rounded-lg text-center text-xs font-semibold ${i === 0 ? "bg-[#ff6028] text-white" : "bg-[#efece7] text-[#646976]"}`}>{t}</span>
+            ))}
           </div>
-          <p className="text-lg font-bold leading-tight mt-2.5">Юу хүргүүлэх вэ?</p>
-          <p className="text-xs text-[#646976] mt-0.5">Үйлчилгээгээ сонгоно уу</p>
-        </div>
-        <div className="mx-4 mt-1.5 mb-3 divide-y divide-black/[0.06]">
-          {rows.map((sv, i) => {
-            const Icon = SERVICE_ICON[sv.id] ?? Package;
-            return (
-              <div key={sv.id} className="flex items-center gap-2.5 py-2">
-                <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${i === 0 ? "bg-[#ff6028] text-white" : "bg-[#ff6028]/10 text-[#d9480f]"}`}>
-                  <Icon className="w-4 h-4" />
+          <div className="[&_svg]:h-20 text-[#16181d]"><OrderScene kind="pickup" /></div>
+          <p className="text-lg font-bold leading-tight">Авах хаягаа оруулна уу</p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {rows.map((sv, i) => {
+              const Icon = SERVICE_ICON[sv.id] ?? Package;
+              return (
+                <span key={sv.id} className={`h-14 rounded-xl flex items-center justify-center border-2 ${i === 0 ? "border-[#ff6028] bg-[#ff6028]/10 text-[#d9480f]" : "border-transparent bg-white text-[#646976]"}`}>
+                  <Icon className="w-5 h-5" />
                 </span>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-xs font-semibold leading-tight truncate">{sv.label}</span>
-                  <span className="block text-xs text-[#646976] truncate">{sv.desc}</span>
-                </span>
-                <ChevronRight className="w-3.5 h-3.5 text-[#646976]" />
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+          <div className="rounded-xl bg-white p-3">
+            <p className="text-xs font-semibold">Авах хаяг</p>
+            <p className="mt-1.5 rounded-lg border border-black/10 px-2.5 py-2 text-xs text-[#646976]">Дархан бүсийн карго</p>
+          </div>
+          <span className="flex items-center justify-center gap-1.5 rounded-xl bg-[#ff6028] text-white text-sm font-bold py-3">Үргэлжлүүлэх <ArrowRight className="w-4 h-4" /></span>
         </div>
       </div>
     </div>

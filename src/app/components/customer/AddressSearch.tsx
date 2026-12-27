@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Search, X, MapPin, Store, Bookmark, History, LocateFixed, Map as MapIcon, Loader2, Check } from "lucide-react";
 import { searchLocal, searchMap, type PlaceResult, type PlaceSource } from "../../lib/places";
 import type { LatLng } from "../../lib/geo";
@@ -21,8 +21,8 @@ interface AddressSearchProps {
   geoErr?: string;
   /** Байршилтай бол үнэ шууд гарна гэдгийг сануулах эсэх */
   autoPriceHint?: boolean;
-  /** Жагсаалтаас байршилтай газар сонгомогц — дараагийн алхам руу шилжинэ */
-  onPicked?: () => void;
+  /** Картын доод хэсэг (дуут тайлбар) */
+  children?: ReactNode;
 }
 
 const SOURCE_ICON: Record<PlaceSource, typeof Store> = { partner: Store, saved: Bookmark, recent: History, map: MapPin };
@@ -32,13 +32,20 @@ const SOURCE_LABEL: Record<PlaceSource, string> = { partner: "Газрууд", s
  * Хаяг хайх — "Дархан бүсийн карго" гэж бичихэд байршилтайгаа гарна.
  * Сонгосон газрын байршлаар зай, үнэ шууд бодогдоно.
  */
-export function AddressSearch({ target, value, onChange, candidates, onOpenMap, onMyLocation, locating, geoErr, autoPriceHint, onPicked }: AddressSearchProps) {
+export function AddressSearch({ target, value, onChange, candidates, onOpenMap, onMyLocation, locating, geoErr, autoPriceHint, children }: AddressSearchProps) {
   const [open, setOpen] = useState(false);
   const [remote, setRemote] = useState<PlaceResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [resolving, setResolving] = useState<string | null>(null);
-  const detailRef = useRef<HTMLInputElement>(null);
   const query = value.addr;
+  const cardRef = useRef<HTMLDivElement>(null);
+  // Хаяг байршилтайгаа сонгогдмогц карт бүтнээрээ харагдана: байр/тоот, GPS, дуут тайлбар
+  const located = !!value.pos;
+  const wasLocated = useRef(located);
+  useEffect(() => {
+    if (located && !wasLocated.current) cardRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    wasLocated.current = located;
+  }, [located]);
 
   // Газрын зургаас хайх — бичиж дуусахыг хүлээнэ (350ms), өмнөх хүсэлтийг цуцална
   useEffect(() => {
@@ -85,50 +92,44 @@ export function AddressSearch({ target, value, onChange, candidates, onOpenMap, 
     }
     onChange({ addr: r.name, pos });
     setOpen(false);
-    // Байршилтай бол шууд дараагийн алхам; байр, тоотыг сүүлийн алхамд бичнэ.
-    // Гарын товчлуур өөрөө нээгдэхгүй — хэрэгтэй үед л талбарт дарна.
-    if (pos) {
-      (document.activeElement as HTMLElement | null)?.blur();
-      onPicked?.();
-    }
+    // Гарын товчлуурыг хааж, доорх байршил, дуут тайлбарыг харуулна
+    if (pos) (document.activeElement as HTMLElement | null)?.blur();
   }
 
   const showList = open && !value.pos;
-  const placeholder = target === "from" ? "Хаанаас? — жишээ: Дархан бүсийн карго" : "Хаашаа? — жишээ: Магнолиа хотхон";
+  const placeholder = target === "from" ? "Жишээ: Дархан бүсийн карго" : "Жишээ: Магнолиа хотхон";
 
   return (
-    <div className="bg-card border border-border rounded-2xl overflow-hidden">
-      <div className="flex items-center gap-3 px-4 py-3.5">
+    <div ref={cardRef} className="bg-card border border-border rounded-2xl p-4 scroll-mt-20 md:scroll-mt-4">
+      <label htmlFor={`addr-${target}`} className="block text-sm font-semibold mb-2">{target === "from" ? "Авах хаяг" : "Хүргэх хаяг"}</label>
+      <div className="rounded-xl border border-border bg-background overflow-hidden focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-shadow">
+      <div className="flex items-center gap-3 pl-3.5 pr-2 min-h-14">
         {target === "from" ? <span className="w-3 h-3 rounded-full bg-green-500 shrink-0" /> : <MapPin className="w-4 h-4 text-primary shrink-0" />}
         <div className="flex-1 min-w-0">
           <input
             key={target}
+            id={`addr-${target}`}
+            autoComplete="off"
             value={value.addr}
             onChange={(e) => onChange({ addr: e.target.value, pos: null })}
             onFocus={() => setOpen(true)}
             onBlur={() => setTimeout(() => setOpen(false), 150)}
             placeholder={placeholder}
-
             enterKeyHint="search"
             className="w-full bg-transparent text-base font-semibold placeholder:text-muted-foreground/70 placeholder:font-normal focus:outline-none"
           />
-          {value.pos && (
-            <p className="text-xs text-green-700 dark:text-green-300 font-medium flex items-center gap-1 mt-0.5">
-              <Check className="w-3.5 h-3.5" /> Байршил тодорхой
-            </p>
-          )}
         </div>
         {value.addr ? (
           <button
             aria-label="Арилгах"
             onPointerDown={(e) => e.preventDefault()}
             onClick={() => { onChange({ addr: "", pos: null, detail: "" }); setOpen(true); }}
-            className="shrink-0 w-11 h-11 -mr-1.5 rounded-full flex items-center justify-center text-muted-foreground"
+            className="shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-muted-foreground"
           >
             <X className="w-4 h-4" />
           </button>
         ) : (
-          <Search className="w-4 h-4 text-muted-foreground shrink-0" />
+          <Search className="w-4 h-4 text-muted-foreground shrink-0 mr-2" />
         )}
       </div>
 
@@ -167,36 +168,50 @@ export function AddressSearch({ target, value, onChange, candidates, onOpenMap, 
         </div>
       )}
 
-      <div className="border-t border-border p-3 space-y-2.5">
-        <input
-          ref={detailRef}
-          value={value.detail}
-          onChange={(e) => onChange({ detail: e.target.value })}
-          placeholder="Байр, орц, давхар, тоот (заавал биш)"
-          className="w-full bg-secondary/60 rounded-xl px-3 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
-        />
-        <div className="grid grid-cols-2 gap-2">
+      </div>
+
+      <input
+        value={value.detail}
+        onChange={(e) => onChange({ detail: e.target.value })}
+        aria-label="Байр, орц, давхар, тоот"
+        placeholder="Байр, орц, давхар, тоот (заавал биш)"
+        className="mt-2 w-full min-h-12 bg-background border border-border rounded-xl px-3.5 text-base placeholder:text-muted-foreground placeholder:text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+      />
+
+      {/* Байршил: жагсаалтаас сонгосон бол аль хэдийн тодорхой */}
+      <div className="mt-4 pt-4 border-t border-border">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-semibold">GPS байршил</p>
+          <p className={`text-xs font-semibold inline-flex items-center gap-1 ${value.pos ? "text-green-700 dark:text-green-300" : "text-muted-foreground"}`} role="status">
+            {value.pos ? <><Check className="w-3.5 h-3.5" strokeWidth={3} /> Хавсаргасан</> : "Хавсаргаагүй"}
+          </p>
+        </div>
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
           <button
+            type="button"
             onClick={onOpenMap}
-            className={`flex items-center justify-center gap-1.5 min-h-11 rounded-2xl border text-sm font-semibold transition-colors ${value.pos ? "border-primary/40 bg-primary/10 text-primary" : "border-border"}`}
+            className="flex items-center justify-center gap-1.5 min-h-11 rounded-xl bg-primary/12 text-primary text-sm font-semibold hover:bg-primary/20 transition-colors"
           >
             <MapIcon className="w-4 h-4" /> {value.pos ? "Цэгээ засах" : "Газрын зураг"}
           </button>
           <button
+            type="button"
             onClick={onMyLocation}
             disabled={locating}
-            className="flex items-center justify-center gap-1.5 min-h-11 rounded-2xl border border-border text-sm font-semibold disabled:opacity-60"
+            className="flex items-center justify-center gap-1.5 min-h-11 rounded-xl bg-primary/12 text-primary text-sm font-semibold hover:bg-primary/20 transition-colors disabled:opacity-60"
           >
-            {locating ? <Loader2 className="w-4 h-4 animate-spin" /> : <LocateFixed className="w-4 h-4 text-primary" />} Миний байршил
+            {locating ? <Loader2 className="w-4 h-4 animate-spin" /> : <LocateFixed className="w-4 h-4" />} Миний байршил
           </button>
         </div>
         {autoPriceHint && !value.pos && value.addr.trim() && (
-          <p className="text-xs text-green-700 dark:text-green-300 font-medium">
+          <p className="mt-2.5 text-xs text-green-700 dark:text-green-300 font-medium">
             Жагсаалтаас сонгох эсвэл газрын зураг дээр заавал үнэ шууд гарна.
           </p>
         )}
-        {geoErr && <p className="text-xs text-destructive">{geoErr}</p>}
+        {geoErr && <p className="mt-2.5 text-xs text-destructive" role="alert">{geoErr}</p>}
       </div>
+
+      {children && <div className="mt-4 pt-4 border-t border-border">{children}</div>}
     </div>
   );
 }
