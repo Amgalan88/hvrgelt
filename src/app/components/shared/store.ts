@@ -139,6 +139,8 @@ function rowToOrder(r: any): Order {
     toLat: r.to_lat ?? undefined,
     toLng: r.to_lng ?? undefined,
     packageNote: r.package_note,
+    fromVoiceUrl: r.from_voice_url ?? undefined,
+    toVoiceUrl: r.to_voice_url ?? undefined,
     serviceId: r.service_id ?? undefined,
     subServiceId: r.sub_service_id ?? undefined,
     cargoPhotoUrl: r.cargo_photo_url ?? undefined,
@@ -515,7 +517,14 @@ export function useStore() {
       };
       // Гараас гарт (migration 20) — байхгүй бол дараагийн оролдлогод хасагдана
       const v20 = { hand_to_hand: order.handToHand ?? false };
-      let { data, error } = await supabase.from("orders").insert({ ...base, ...extra, ...geo, ...v20 }).select("id").single();
+      // Дуут тайлбар (migration 27): зөвхөн бичсэн үед илгээнэ
+      const voice = order.fromVoiceUrl || order.toVoiceUrl
+        ? { from_voice_url: order.fromVoiceUrl ?? null, to_voice_url: order.toVoiceUrl ?? null }
+        : {};
+      let { data, error } = await supabase.from("orders").insert({ ...base, ...extra, ...geo, ...v20, ...voice }).select("id").single();
+      if (error && isMissingColumn(error)) {
+        ({ data, error } = await supabase.from("orders").insert({ ...base, ...extra, ...geo, ...v20 }).select("id").single());
+      }
       if (error && isMissingColumn(error)) {
         ({ data, error } = await supabase.from("orders").insert({ ...base, ...extra, ...geo }).select("id").single());
       }

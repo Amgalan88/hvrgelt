@@ -47,6 +47,9 @@ export interface Order {
   toLat?: number;
   toLng?: number;
   packageNote: string;
+  /** Хаягийн дуут тайлбар (migration 27) */
+  fromVoiceUrl?: string;
+  toVoiceUrl?: string;
   serviceId?: string;     // services.ts — үндсэн үйлчилгээ
   subServiceId?: string;  // services.ts — дэд төрөл
   cargoPhotoUrl?: string; // ачааны гадна зураг

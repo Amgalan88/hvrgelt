@@ -1,3 +1,5 @@
+import { StepPills } from "../shared/StepPills";
+import { OrderScene, type SceneKind } from "../shared/OrderScene";
 import { useState, useEffect, type FormEvent, type ReactNode } from "react";
 import { VEHICLES, VEHICLE_ICON, isMotorized, type Vehicle } from "../../lib/vehicles";
 import { VEHICLE_REACH } from "../../lib/dispatch";
@@ -53,8 +55,20 @@ const textInput =
   "w-full min-h-[3.25rem] bg-card md:bg-background border border-border rounded-2xl px-4 text-base focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition";
 const linkBtn = "min-h-11 px-3 text-sm text-primary font-semibold hover:underline";
 
+const REGISTER_STEPS = ["Дугаар", "Мэдээлэл", "Баталгаа"] as const;
+const RESET_STEPS = ["SMS код", "Нууц үг"] as const;
+
 /** Нэвтрэлтийн бүх дэлгэцийн хүрээ — утсан дээр бүтэн дэлгэц, компьютер дээр голд нь карт */
-function Shell({ back, title, intro, children }: { back?: { label: string; onClick: () => void }; title: string; intro?: ReactNode; children: ReactNode }) {
+function Shell({ back, title, intro, steps, step = 0, scene, children }: {
+  back?: { label: string; onClick: () => void };
+  title: string;
+  intro?: ReactNode;
+  /** Хэд хэдэн дэлгэцтэй урсгалын алхмууд */
+  steps?: readonly string[];
+  step?: number;
+  scene?: SceneKind;
+  children: ReactNode;
+}) {
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col md:justify-center px-5 py-6 md:py-10">
       <main className="w-full max-w-sm mx-auto md:max-w-md md:bg-card md:border md:border-border md:rounded-3xl md:p-8 md:shadow-sm flex flex-col">
@@ -64,6 +78,8 @@ function Shell({ back, title, intro, children }: { back?: { label: string; onCli
           </button>
         ) : null}
         <div className="mb-6"><AppLogo /></div>
+        {steps && <div className="mb-4"><StepPills steps={steps} current={step} /></div>}
+        {scene && <OrderScene kind={scene} className="mb-5" />}
         <h1 className="text-[1.75rem] font-extrabold leading-tight">{title}</h1>
         {intro && <p className="text-muted-foreground text-sm mt-1.5 leading-relaxed">{intro}</p>}
         <div className="mt-6">{children}</div>
@@ -260,6 +276,7 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
         back={onBack && { label: "Нүүр хуудас", onClick: onBack }}
         title={mode === "courier" ? "Хүргэгчээр нэвтрэх" : "Тавтай морил"}
         intro="Утасны дугаараа оруулна уу. Бүртгэлгүй бол шууд бүртгүүлнэ."
+        scene={mode === "courier" ? "dropoff" : "pickup"}
       >
         <form onSubmit={onSubmit(submitPhone)} className="space-y-4">
           <div>
@@ -361,6 +378,7 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
       <Shell
         back={{ label: "Буцах", onClick: () => (method === "reset" ? toPhone() : go("password")) }}
         title="Нууц үг сэргээх"
+        steps={RESET_STEPS}
         intro={method === "reset"
           ? "Таны нууц үг цэвэрлэгдсэн байна. Дугаараа SMS-ээр баталгаажуулаад шинээр тохируулна уу."
           : "Бүртгэлтэй дугаараа SMS-ээр баталгаажуулаад шинэ нууц үгээ тохируулна."}
@@ -383,7 +401,7 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
 
   if (screen === "reset") {
     return (
-      <Shell back={{ label: "Буцах", onClick: startReset }} title="Шинэ нууц үг" intro="Дугаар баталгаажлаа. Бусад төхөөрөмж дээрх нэвтрэлт хаагдана.">
+      <Shell back={{ label: "Буцах", onClick: startReset }} title="Шинэ нууц үг" steps={RESET_STEPS} step={1} intro="Дугаар баталгаажлаа. Бусад төхөөрөмж дээрх нэвтрэлт хаагдана.">
         <form onSubmit={onSubmit(submitReset)} className="space-y-4">
           <PhoneRow phone={clean} />
           <PasswordField label="Шинэ нууц үг" isNew autoFocus value={newPassword} onChange={(v) => { setNewPassword(v); setError(""); }} error={newPasswordError} />
@@ -400,6 +418,8 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
       <Shell
         back={{ label: "Буцах", onClick: () => { setVerificationId(null); go("register"); } }}
         title="Утсаа баталгаажуулах"
+        steps={REGISTER_STEPS}
+        step={2}
         intro="Энэ дугаар таных гэдгийг SMS-ээр нэг удаа батална. Баталгаажмагц бүртгэл дуусна."
       >
         <PhoneVerify
@@ -427,7 +447,7 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
   return (
     <Shell
       back={{ label: "Буцах", onClick: toPhone }}
-      title="Бүртгүүлэх"
+      steps={REGISTER_STEPS} step={1} title="Бүртгүүлэх"
       intro={mode === "courier" ? "Бүртгүүлсний дараа баримт бичгээ оруулна." : "Энэ дугаар бүртгэлгүй байна. Нэг удаа бүртгүүлээд шууд захиална."}
     >
       <form onSubmit={onSubmit(submitRegister)} className="space-y-4">

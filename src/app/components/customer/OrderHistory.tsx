@@ -1,5 +1,6 @@
+import { OrderScene } from "../shared/OrderScene";
 import { useState } from "react";
-import { ChevronRight, RotateCcw, Package, Plus } from "lucide-react";
+import { ChevronRight, RotateCcw, Plus } from "lucide-react";
 import type { Order, OrderStatus } from "../shared/types";
 import { serviceById } from "./services";
 import { serviceIcon } from "./serviceIcons";
@@ -109,10 +110,8 @@ export function OrderHistory({ orders, userId, onTrack, onRepeat, onNew }: Order
       </div>
 
       {list.length === 0 ? (
-        <div className="flex flex-col items-center text-center py-14 px-6">
-          <span className="w-16 h-16 rounded-2xl bg-secondary flex items-center justify-center">
-            <Package className="w-7 h-7 text-muted-foreground" />
-          </span>
+        <div className="flex flex-col items-center text-center py-8 px-2">
+          <OrderScene kind="dropoff" className="w-full max-w-xs" />
           <p className="text-lg font-bold mt-4">{seg === "active" ? "Идэвхтэй захиалга алга" : "Дууссан захиалга алга"}</p>
           <p className="text-sm text-muted-foreground mt-1 max-w-xs">Хүргэлтээ захиалахад энд харагдана.</p>
           <button type="button" onClick={onNew} className="mt-5 w-full max-w-xs min-h-14 inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground font-bold px-5 rounded-2xl text-base">

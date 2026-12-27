@@ -2,7 +2,7 @@ import { InstallButton } from "../shared/InstallApp";
 import { NotifyCard } from "../shared/NotifyCard";
 import { useUndo } from "../shared/Undo";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
-import { useEffect, useMemo, useState, lazy, Suspense, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, lazy, Suspense, type ReactNode } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { MapPin, ArrowRight, Package, Clock, Circle, Truck, Phone, X, Star, Home, Briefcase, Search, Store, Plus, Map as MapIcon, ArrowLeft, LocateFixed, Hand, CircleX, ChevronDown, User as UserIcon } from "lucide-react";
 import type { Order, OrderStatus, CourierDocs, BasketItem, PartnerProduct } from "../shared/types";
@@ -13,10 +13,15 @@ import { Spinner } from "../shared/Spinner";
 import { SettingsPage } from "./SettingsPage";
 import { OrderHistory } from "./OrderHistory";
 import { PARTNER_CATEGORIES, type Partner, type PartnerCategory } from "./partners";
-import { ACTIVE_SERVICES, ACTIVE_CATEGORIES, isActiveService, serviceById, subServiceById, visibleSubs, categoryOf, type ServiceCategory } from "./services";
+import { ACTIVE_SERVICES, isActiveService, serviceById, subServiceById, visibleSubs } from "./services";
 import { serviceIcon } from "./serviceIcons";
 import { ServiceThumb } from "./ServiceThumb";
-import { ServiceRow } from "./ServiceRow";
+import { ServicePick } from "./ServicePick";
+import { StepPills } from "../shared/StepPills";
+import { OrderScene, type SceneKind } from "../shared/OrderScene";
+import { DeliveryTimer, PayBar } from "../shared/PayBar";
+import { VoicePlayer, VoiceRecorder } from "../shared/VoiceNote";
+import { voiceColumnsReady } from "../../lib/voice";
 import { CourierProfileModal } from "./CourierProfileModal";
 import { CargoDetails, type CargoInfo } from "./CargoDetails";
 import { PaymentPanel } from "./PaymentPanel";
@@ -50,26 +55,25 @@ function useIsDesktop(): boolean {
 }
 
 const CUSTOMER_HELP_STEPS = [
-  "Утасны дугаараа оруулж нэг л удаа бүртгүүлнэ.",
-  "\"Хаашаа хүргэх вэ?\" дээр авах болон хүргэх хаягаа бичнэ.",
-  "Үйлчилгээ нь бараа хүргэлт байна. Өөр үйлчилгээ (20кг-аас дээш ачаа, хүүхэд хүргэлт) хэрэгтэй бол \"Солих\" дарна.",
-  "Захиалга илгээгээд хүлээнэ — оператор үнийг тогтооно.",
-  "Апп дээрээ ирсэн үнийг баталгаажуулна.",
-  "Хүргэгч томилогдож, ачааг хүргэнэ — статусыг Захиалга tab дээрээс шууд хараарай.",
+  "Юу хүргүүлэхээ сонгоод авах хаягаа оруулна. Газрын зураг дээр цэгээ заавал хүргэгч шууд олно.",
+  "Хүргэх хаягаа мөн адил оруулна. Буцаж засахдаа дээд талын алхмыг дарна.",
+  "Захиалгаа шалгаад батална. Хоёр цэг заасан бол үнэ шууд гарна, үгүй бол оператор хэдэн минутад тогтооно.",
+  "Апп дээрээ төлбөрөө төлнө. Төлбөр баталгаажсанаас хойш хүргэлтийн цаг тоолж эхэлнэ.",
+  "Хүргэгч томилогдож, ачааг хүргэнэ. Хаана яваа нь газрын зураг дээр харагдана.",
 ];
 
 type AppTab = "order" | "places" | "history" | "settings";
 const TAB_TITLE: Record<AppTab, string> = { order: "Захиалга", places: "Газрууд", history: "Миний захиалгууд", settings: "Профайл" };
 
-/** Захиалгын асуултууд — нэг дэлгэцэнд нэг асуулт */
-type FormStep = 0 | 1 | 2 | 3;
-const WIZARD_STEPS: { q: string; hint: string }[] = [
-  { q: "Юу хүргүүлэх вэ?", hint: "Үйлчилгээгээ сонгоно уу" },
-  { q: "Хаанаас авах вэ?", hint: "Ачааг авах газрын хаяг" },
-  { q: "Хаашаа хүргэх вэ?", hint: "Хүргэж өгөх газрын хаяг" },
-  { q: "Нэмэлт мэдээлэл", hint: "Хүргэгч зөв бэлдэхэд тусална. Заавал биш." },
+/** Захиалах 3 алхам: авах хаяг → хүргэх хаяг → шалгаж батлах */
+type FormStep = 0 | 1 | 2;
+const ORDER_STEPS: { pill: string; title: string; scene: SceneKind }[] = [
+  { pill: "Авах", title: "Авах хаягаа оруулна уу", scene: "pickup" },
+  { pill: "Хүргэх", title: "Хүргэх хаягаа оруулна уу", scene: "dropoff" },
+  { pill: "Батлах", title: "Захиалгаа шалгаарай", scene: "payment" },
 ];
-type OrderStep = "form" | "confirm" | "tracking";
+const ORDER_PILLS = ORDER_STEPS.map((x) => x.pill);
+type OrderStep = "form" | "tracking";
 const WEIGHT_STEPS = [5, 10, 15, 20] as const;
 
 /**
@@ -107,8 +111,8 @@ function statusView(o: Order): StatusView {
   }
 }
 
-/** Үйлчлүүлэгчид харагдах 4 шат */
-const MILESTONES = ["Үнэ", "Төлбөр", "Хүргэлт", "Хүлээн авсан"];
+/** Үйлчлүүлэгчид харагдах шатууд */
+const MILESTONES = ["Үнэ", "Төлбөр", "Хүргэлт"];
 function milestoneIdx(status: OrderStatus): number {
   switch (status) {
     case "шинэ":
@@ -121,9 +125,28 @@ function milestoneIdx(status: OrderStatus): number {
     case "авсан":
       return 2;
     case "хүргэгдсэн":
-      return 4; // бүгд дууссан
+      return MILESTONES.length; // бүгд дууссан
     default:
       return -1;
+  }
+}
+
+/** Төлөв бүрийн дүрслэл */
+function sceneFor(status: OrderStatus): SceneKind | null {
+  switch (status) {
+    case "шинэ":
+    case "үнэ батлах":
+      return "price";
+    case "төлбөр хүлээж байна":
+      return "payment";
+    case "жолооч хайж байна":
+      return "search";
+    case "томилогдсон":
+      return "pickup";
+    case "авсан":
+      return "dropoff";
+    default:
+      return null;
   }
 }
 
@@ -210,15 +233,12 @@ function SvcIcon({ id, className = "w-5 h-5" }: { id?: string; className?: strin
   return <I className={className} />;
 }
 
-/** Үнийн задаргаа — үйлчлүүлэгч юунд хэд төлж байгаагаа харна */
+/** Үнийн задаргаа: юунд хэд төлж байгаа нь (нийт дүн доод бараан хэсэгт) */
 function QuoteBreakdown({ quote }: { quote: Quote }) {
   return (
-    <div className="bg-card border-2 border-primary rounded-2xl p-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm font-semibold">Хүргэлтийн үнэ</span>
-        <span className="text-3xl font-extrabold tabular text-primary">₮{quote.price.toLocaleString()}</span>
-      </div>
-      <dl className="mt-3 pt-3 border-t border-border space-y-1.5 text-sm">
+    <div className="bg-card border border-border rounded-2xl p-4">
+      <p className="text-sm font-semibold">Үнийн задаргаа</p>
+      <dl className="mt-2.5 space-y-1.5 text-sm">
         {quote.lines.map((l) => (
           <div key={l.label} className="flex justify-between gap-3">
             <dt className="text-muted-foreground">{l.label}</dt>
@@ -226,36 +246,42 @@ function QuoteBreakdown({ quote }: { quote: Quote }) {
           </div>
         ))}
       </dl>
-      <p className="text-xs text-muted-foreground mt-3">
-        ≈ {quote.km.toFixed(1)} км замаар · сонгосон байршлаар шууд тооцов
-      </p>
     </div>
   );
 }
 
-/** 4-р алхам: шууд үнэ, эсвэл үнэ гаргахад юу дутууг хэлнэ */
-function PriceCard({
-  quote, autoPriceService, hasFrom, hasTo, onPick,
-}: {
-  quote: Quote | null;
-  autoPriceService: boolean;
-  hasFrom: boolean;
-  hasTo: boolean;
-  onPick: (t: "from" | "to") => void;
-}) {
-  if (quote) return <QuoteBreakdown quote={quote} />;
-  if (!autoPriceService) return null;
-  // Цэг дутуу — заавал үнэ шууд гарна
+/** Шууд үнэ гаргахад аль цэг дутууг хэлнэ */
+function MissingPoints({ hasFrom, hasTo, onPick }: { hasFrom: boolean; hasTo: boolean; onPick: (t: "from" | "to") => void }) {
   return (
     <div className="bg-green-500/10 border border-green-500/25 rounded-2xl p-4 space-y-2.5">
       <p className="text-sm font-semibold">Үнийг шууд мэдэх үү?</p>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        {!hasFrom && !hasTo ? "Авах, хүргэх цэгээ" : !hasFrom ? "Авах цэгээ" : "Хүргэх цэгээ"} газрын зураг дээр заавал үнэ энд гарч, оператор хүлээх шаардлагагүй.
+        {!hasFrom && !hasTo ? "Авах, хүргэх цэгээ" : !hasFrom ? "Авах цэгээ" : "Хүргэх цэгээ"} газрын зураг дээр заавал үнэ шууд гарч, оператор хүлээх шаардлагагүй.
       </p>
       <div className="flex gap-2">
-        {!hasFrom && <button onClick={() => onPick("from")} className="flex-1 bg-card border border-border rounded-xl py-2.5 text-sm font-semibold">Авах цэг</button>}
-        {!hasTo && <button onClick={() => onPick("to")} className="flex-1 bg-card border border-border rounded-xl py-2.5 text-sm font-semibold">Хүргэх цэг</button>}
+        {!hasFrom && <button onClick={() => onPick("from")} className="flex-1 min-h-11 bg-card border border-border rounded-xl text-sm font-semibold">Авах цэг</button>}
+        {!hasTo && <button onClick={() => onPick("to")} className="flex-1 min-h-11 bg-card border border-border rounded-xl text-sm font-semibold">Хүргэх цэг</button>}
       </div>
+    </div>
+  );
+}
+
+/** Хаягийн хураангуй + "Засах" */
+function AddressSummary({ label, addr, detail, located, voice, onEdit }: {
+  label: string; addr: string; detail: string; located: boolean; voice: string | null; onEdit: () => void;
+}) {
+  return (
+    <div className="p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className="text-base font-semibold leading-snug break-words">{addr || "Оруулаагүй"}</p>
+          {detail && <p className="text-sm text-muted-foreground break-words">{detail}</p>}
+          {located && <p className="mt-1 text-xs font-semibold text-green-700 dark:text-green-300 inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> GPS байршилтай</p>}
+        </div>
+        <button type="button" onClick={onEdit} aria-label={`${label} засах`} className="shrink-0 min-h-11 px-3.5 rounded-xl bg-primary/12 text-primary text-sm font-semibold hover:bg-primary/20 transition-colors">Засах</button>
+      </div>
+      {voice && <div className="mt-2.5"><VoicePlayer url={voice} label="Дуут тайлбар" /></div>}
     </div>
   );
 }
@@ -264,11 +290,11 @@ function PriceCard({
  * Үндсэн товч — дэлгэцийн доод хэсэгт (доод цэсний дээр) үргэлж харагдана.
  * Урт хуудсыг гүйлгэж товч хайх шаардлагагүй.
  */
-function BottomBar({ children }: { children: ReactNode }) {
+function BottomBar({ children, navHidden = false }: { children: ReactNode; navHidden?: boolean }) {
   return (
     // Доод цэсний голын "Захиалах" товч 1.25rem дээш цухуйдаг тул түүнээс дээр байрлана
-    <div className="fixed inset-x-0 z-30 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:left-auto md:right-[calc(1.5rem+1px)] md:w-[calc(30rem-2px)] md:bottom-[calc(1.5rem+1px)] md:rounded-b-2xl md:overflow-hidden pointer-events-none">
-      <div className="max-w-sm md:max-w-none mx-auto px-4 md:px-6 pt-5 pb-1 md:pb-5 bg-gradient-to-t from-background via-background to-transparent pointer-events-auto">
+    <div className={`fixed inset-x-0 z-30 ${navHidden ? "bottom-0 pb-[env(safe-area-inset-bottom)] bg-background md:bg-transparent md:pb-0" : "bottom-[calc(6.25rem+env(safe-area-inset-bottom))]"} md:left-auto md:right-[calc(1.5rem+1px)] md:w-[calc(30rem-2px)] md:bottom-[calc(1.5rem+1px)] md:rounded-b-2xl md:overflow-hidden pointer-events-none`}>
+      <div className={`max-w-sm md:max-w-none mx-auto px-4 md:px-6 pt-5 ${navHidden ? "pb-4 -mt-5" : "pb-1"} md:mt-0 md:pb-5 bg-gradient-to-t from-background via-background to-transparent pointer-events-auto`}>
         {children}
       </div>
     </div>
@@ -359,14 +385,21 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
   const [serviceId, setServiceId] = useState<string>(
     draft.serviceId && isActiveService(draft.serviceId) ? draft.serviceId : ACTIVE_SERVICES[0].id,
   );
-  const [serviceCat, setServiceCat] = useState<"all" | ServiceCategory>("all");
   const [subServiceId, setSubServiceId] = useState<string | null>(isActiveService(draft.serviceId) ? draft.subServiceId ?? null : null);
   const [cargo, setCargo] = useState<CargoInfo>({ fragile: false, urgent: false });
   const [basket, setBasket] = useState<BasketItem[]>([]);
   const [basketPartnerId, setBasketPartnerId] = useState<string | null>(null);
   const [shopPartner, setShopPartner] = useState<Partner | null>(null);
   const [courierProfileOpen, setCourierProfileOpen] = useState(false);
-  const [estimated, setEstimated] = useState<{ price: number; distance: number } | null>(null);
+  // Хаягийн дуут тайлбар: DB бэлэн (migration 27) үед л санал болгоно
+  const [fromVoice, setFromVoice] = useState<string | null>(null);
+  const [toVoice, setToVoice] = useState<string | null>(null);
+  const [voiceReady, setVoiceReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void voiceColumnsReady().then((ok) => alive && setVoiceReady(ok));
+    return () => { alive = false; };
+  }, []);
   const [addrTarget, setAddrTarget] = useState<"from" | "to" | null>(null);
   const [servicePickerOpen, setServicePickerOpen] = useState(false);
   // Газрын зураг дээр заасан цэгүүд
@@ -379,28 +412,23 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
   }, [userId, fromAddr, fromDetail, toAddr, toDetail, note, serviceId, subServiceId, fromPos, toPos]);
   const [pickerFor, setPickerFor] = useState<"from" | "to" | null>(null);
   // Ноорогтой бол хаана хүрснээс нь үргэлжлүүлнэ
-  const [formStep, setFormStep] = useState<FormStep>(() => (draft.toAddr ? 3 : draft.fromAddr ? 2 : 0));
+  const [formStep, setFormStep] = useState<FormStep>(() => (draft.fromAddr && draft.toAddr ? 2 : draft.fromAddr ? 1 : 0));
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const weightRef = useRef<HTMLDivElement>(null);
   const [locating, setLocating] = useState(false);
   const [geoErr, setGeoErr] = useState("");
 
+  /** Алхам солигдоход дээрээс нь эхэлж, гарчигт фокус өгнө (дэлгэц уншигч шинэ алхмыг хэлнэ) */
+  function toTop() {
+    window.scrollTo({ top: 0 });
+    panelRef.current?.scrollTo({ top: 0 });
+  }
   function goStep(n: FormStep) {
     setGeoErr("");
     setFormStep(n);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  /**
-   * Хаяг байршилтайгаар сонгогдмогц (жагсаалт, газрын зураг, "Миний байршил")
-   * "Үргэлжлүүлэх" дарахгүйгээр дараагийн алхам руу шилжинэ. "Байршил тодорхой"
-   * гэдгийг харж амжихаар бага зэрэг хүлээнэ. Сүүлийн алхмаас засаж байвал шилжихгүй.
-   */
-  function advanceAfterPick(target: "from" | "to") {
-    const step: FormStep = target === "from" ? 1 : 2;
-    setTimeout(() => setFormStep((cur) => {
-      if (cur !== step) return cur;
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return (step + 1) as FormStep;
-    }), 450);
+    toTop();
+    setTimeout(() => headingRef.current?.focus({ preventScroll: true }), 60);
   }
 
   async function locateMe(target: "from" | "to") {
@@ -415,7 +443,6 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
         setToPos(p);
         if (!toAddr.trim()) setToAddr("Миний байршил");
       }
-      advanceAfterPick(target);
     } catch (e) {
       setGeoErr(geoErrorText(e as GeoError));
     } finally {
@@ -556,6 +583,8 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
 
   // Компьютер дээр: ард нь бүтэн дэлгэцийн газрын зураг — хянаж байвал тухайн захиалга, үгүй бол бөглөж буй маршрут
   const desktop = useIsDesktop();
+  // Захиалга бөглөж байхад утсан дээр доод цэсийг нууж, дээд мөрөнд "Буцах" гаргана
+  const wizard = tab === "order" && orderStep === "form" && formStep > 0;
   const tracking = tab === "order" && orderStep === "tracking" && myOrder && myOrder.status !== "цуцлагдсан";
   const bgFrom = tracking ? (myOrder.fromLat != null ? { lat: myOrder.fromLat, lng: myOrder.fromLng! } : null) : isLatLng(fromPos) ? fromPos : null;
   const bgTo = tracking ? (myOrder.toLat != null ? { lat: myOrder.toLat, lng: myOrder.toLng! } : null) : isLatLng(toPos) ? toPos : null;
@@ -564,11 +593,6 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
   if (bgFrom) bgMarkers.push({ pos: bgFrom, kind: "from" });
   if (bgTo) bgMarkers.push({ pos: bgTo, kind: "to" });
   if (tracking && courierLoc) bgMarkers.push({ pos: courierLoc, kind: "courier" });
-
-  function handleEstimate() {
-    if (!fromAddr.trim() || !toAddr.trim()) return;
-    setOrderStep("confirm");
-  }
 
   // Нээлтийн өмнө: бүртгүүлж, апп-ыг үзэж болно — захиалга илгээхэд мэдэгдэнэ.
   // Супер админ role-оор үзэж байвал туршиж болно.
@@ -597,6 +621,13 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
 
   async function handleConfirm() {
     if (blockIfUnverified()) return;
+    if (!fromAddr.trim()) return goStep(0);
+    if (!toAddr.trim()) return goStep(1);
+    if (weightMissing) {
+      weightRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      weightRef.current?.querySelector("button")?.focus({ preventScroll: true });
+      return;
+    }
     if (placing || (quote && routeLoading)) return;
     setPlacing(true);
     setOrderError(null);
@@ -606,6 +637,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
         fromAddress: fromAddr, toAddress: toAddr,
         fromDetail: fromDetail || fromAddr, toDetail: toDetail || toAddr,
         packageNote: note || "Тэмдэглэлгүй",
+        fromVoiceUrl: fromVoice ?? undefined, toVoiceUrl: toVoice ?? undefined,
         fromLat: fromPos?.lat, fromLng: fromPos?.lng,
         toLat: toPos?.lat, toLng: toPos?.lng,
         serviceId,
@@ -626,7 +658,9 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
       setOrderStep("tracking");
       setFromAddr(""); setFromDetail(""); setToAddr(""); setToDetail(""); setNote("");
       setFromPos(null); setToPos(null); setSubServiceId(null);
+      setFromVoice(null); setToVoice(null);
       setFormStep(0);
+      toTop();
       setCargo({ fragile: false, urgent: false });
       setBasket([]); setBasketPartnerId(null);
     } catch (err) {
@@ -721,6 +755,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
     setFromAddr(fullAddr);
     setFromDetail("");
     setFromPos(null);
+    setFromVoice(null);
     setServiceId("goods");
     // Партнёрын ангилалыг үйлчилгээний дэд төрөл рүү буулгана
     const SUB_BY_CATEGORY: Record<string, string> = {
@@ -734,7 +769,8 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
     setSubServiceId(SUB_BY_CATEGORY[shopPartner.category] ?? "shop");
     setShopPartner(null);
     setOrderStep("form");
-    setFormStep(2);
+    setFormStep(1);
+    toTop();
     setAppTab("order");
   }
 
@@ -745,9 +781,11 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
     setFromDetail("");
     setFromPos(null);
     setNote("");
-    setToAddr(""); setToDetail("");
+    setFromVoice(null); setToVoice(null);
+    setToAddr(""); setToDetail(""); setToPos(null);
     setOrderStep("form");
-    setFormStep(2);
+    setFormStep(1);
+    toTop();
     setAppTab("order");
   }
 
@@ -757,9 +795,10 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
     setCargo({ fragile: false, urgent: false });
     setFromAddr(""); setFromDetail(""); setToAddr(""); setToDetail(""); setNote("");
     setFromPos(null); setToPos(null);
-    setEstimated(null);
+    setFromVoice(null); setToVoice(null);
     setFormStep(0);
     setOrderStep("form");
+    toTop();
   }
 
   function applyPick(pos: LatLng) {
@@ -770,7 +809,6 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
       setToPos(pos);
       if (!toAddr.trim()) setToAddr("Газрын зураг дээр заасан цэг");
     }
-    if (pickerFor) advanceAfterPick(pickerFor);
     setPickerFor(null);
   }
 
@@ -779,7 +817,6 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
     if (blockIfUnverified()) return;
     setAppTab("order");
     if (orderStep === "tracking") handleNewOrder();
-    else if (orderStep === "confirm") setOrderStep("form");
     else goStep(0);
   }
 
@@ -798,11 +835,12 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
     setFromPos(o.fromLat != null ? { lat: o.fromLat, lng: o.fromLng! } : null);
     setToPos(o.toLat != null ? { lat: o.toLat, lng: o.toLng! } : null);
     setNote("");
+    setFromVoice(null); setToVoice(null);
     setCargo({ fragile: !!o.fragile, urgent: false, handToHand: !!o.handToHand });
     setOrderStep("form");
-    setFormStep(available ? 3 : 0);
+    setFormStep(available ? 2 : 0);
     setAppTab("order");
-    window.scrollTo({ top: 0 });
+    toTop();
   }
 
   function fillAddress(target: "from" | "to", addr: string, detail: string) {
@@ -816,7 +854,11 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
       {/* Апп-ын дээд мөр */}
       <header className="sticky top-0 z-40 bg-background/90 backdrop-blur-xl border-b border-border pt-[env(safe-area-inset-top)]">
         <div className="max-w-sm md:max-w-none mx-auto h-14 px-4 md:px-6 flex items-center justify-between">
-          <div className="md:hidden">{tab === "order" ? <Logo size="sm" /> : <p className="text-[17px] font-bold">{TAB_TITLE[tab]}</p>}</div>
+          <div className="md:hidden">{wizard ? (
+            <button type="button" onClick={() => goStep((formStep - 1) as FormStep)} className="-ml-2 min-h-11 pr-3 inline-flex items-center gap-1.5 text-[17px] font-bold">
+              <span className="w-9 h-9 flex items-center justify-center"><ArrowLeft className="w-5 h-5" aria-label="Буцах" /></span> Хүргэлт захиалах
+            </button>
+          ) : tab === "order" ? <Logo size="sm" /> : <p className="text-[17px] font-bold">{TAB_TITLE[tab]}</p>}</div>
           <div className="hidden md:block"><Logo size="sm" /></div>
           {/* Компьютер: цэс дээд мөрөнд (утсан дээр доод цэс). Таблет дээр Профайл нь баруун талын зургаар нээгдэнэ */}
           <nav aria-label="Үндсэн цэс" className="hidden md:flex items-center gap-1 ml-auto mr-3">
@@ -860,7 +902,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
       )}
 
       {/* Main content */}
-      <div className="flex-1 max-w-sm mx-auto w-full px-4 md:px-6 pt-4 md:pt-5 pb-56 md:fixed md:z-20 md:right-6 md:top-[calc(3.5rem+1.5rem)] md:bottom-6 md:w-[30rem] md:max-w-none md:mx-0 md:overflow-y-auto md:overscroll-contain md:rounded-2xl md:border md:border-border md:bg-background md:shadow-2xl md:pb-28">
+      <div ref={panelRef} className="flex-1 max-w-sm mx-auto w-full px-4 md:px-6 pt-4 md:pt-5 pb-56 md:fixed md:z-20 md:right-6 md:top-[calc(3.5rem+1.5rem)] md:bottom-6 md:w-[30rem] md:max-w-none md:mx-0 md:overflow-y-auto md:overscroll-contain md:rounded-2xl md:border md:border-border md:bg-background md:shadow-2xl md:pb-40">
        {phoneUnverified && (
          <button
            type="button"
@@ -874,164 +916,59 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
        <AnimatePresence mode="wait">
         <motion.div
           key={tab}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
         >
 
         {/* ── ORDER TAB ── */}
         {tab === "order" && (
           <>
-            {/* FORM — алхам алхмаар асуулт */}
+            {/* FORM: Авах → Хүргэх → Батлах */}
             {orderStep === "form" && (
               <div className="space-y-4">
-                {/* Асуулт ба явц — хайрцаггүй, агуулгад зай үлдээнэ */}
-                <div>
-                  <div className="flex items-center gap-3">
-                    {formStep > 0 && (
-                      <button
-                        onClick={() => goStep((formStep - 1) as FormStep)}
-                        className="flex items-center gap-1 min-h-11 text-sm text-muted-foreground hover:text-foreground pr-1"
-                      >
-                        <ArrowLeft className="w-4 h-4" /> Буцах
-                      </button>
-                    )}
-                    <div className="flex-1 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${WIZARD_STEPS.length}, 1fr)` }} aria-hidden>
-                      {WIZARD_STEPS.map((_, i) => (
-                        <span key={i} className={`h-1 rounded-full transition-colors ${i <= formStep ? "bg-primary" : "bg-switch-background"}`} />
-                      ))}
-                    </div>
-                    <span className="text-xs text-muted-foreground tabular" aria-label={`Алхам ${formStep + 1}, нийт ${WIZARD_STEPS.length}`}>{formStep + 1}/{WIZARD_STEPS.length}</span>
-                  </div>
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={formStep}
-                      className="mt-3"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.18 }}
-                    >
-                      <h1 style={{ fontWeight: 700, fontSize: "1.625rem", lineHeight: 1.15 }}>
-                        {WIZARD_STEPS[formStep].q}
-                      </h1>
-                      <p className="text-muted-foreground text-sm mt-1">{WIZARD_STEPS[formStep].hint}</p>
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
+                {formStep > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => goStep((formStep - 1) as FormStep)}
+                    className="hidden md:inline-flex items-center gap-1 min-h-11 -my-2 pr-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> Буцах
+                  </button>
+                )}
+                <StepPills steps={ORDER_PILLS} current={formStep} onSelect={(i) => goStep(i as FormStep)} label="Захиалгын алхам" />
+                <OrderScene kind={ORDER_STEPS[formStep].scene} compact />
+                <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-extrabold leading-tight focus:outline-none">
+                  {ORDER_STEPS[formStep].title}
+                </h1>
 
-                <AnimatePresence mode="wait">
+                <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={formStep}
                     className="space-y-4"
-                    initial={{ opacity: 0, x: 24 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -24 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
+                    // Зөвхөн тунгалагшил: transform нь доторх fixed товчийг хазайлгана
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.16, ease: "easeOut" }}
                   >
-                {/* ── 1. Юу хүргүүлэх вэ? ── */}
-                {formStep === 0 && (
-                  <>
-                    {quickOrders.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <p className="text-sm font-semibold">Давтан захиалах</p>
-                          <button onClick={() => setQuickEdit((v) => !v)} className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
-                            {quickEdit ? "Болсон" : "Засах"}
-                          </button>
-                        </div>
-                        <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pt-1.5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                          {quickOrders.map((qo) => (
-                            <div key={qo.id} className="relative shrink-0">
-                              <motion.button
-                                whileTap={{ scale: 0.96 }}
-                                onClick={() => (quickEdit ? openQuickEdit(qo) : setConfirmQO(qo))}
-                                disabled={placingId === qo.id}
-                                className="flex items-center gap-2 bg-card border border-border rounded-2xl pl-2 pr-3.5 py-2 hover:border-primary/50 transition-colors disabled:opacity-50"
-                              >
-                                <span className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center text-lg">{placingId === qo.id ? "…" : qo.emoji}</span>
-                                <span className="text-sm font-medium max-w-[8rem] truncate">{qo.label}</span>
-                              </motion.button>
-                              {quickEdit && (
-                                <button onClick={() => deleteQuick(qo.id)} aria-label="Устгах" className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-destructive text-white flex items-center justify-center shadow">
-                                  <X className="w-3 h-3" />
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                          <button onClick={openQuickAdd} className="shrink-0 flex items-center gap-1.5 border border-dashed border-border rounded-2xl px-3.5 py-2 text-sm text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors">
-                            <Plus className="w-4 h-4" /> Нэмэх
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {ACTIVE_CATEGORIES.length > 0 && (
-                    <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Үйлчилгээний ангилал">
-                      {ACTIVE_CATEGORIES.map((c) => {
-                        const on = serviceCat === c.id;
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={on}
-                            onClick={() => setServiceCat(c.id)}
-                            className={`shrink-0 min-h-11 px-4 rounded-full border text-sm font-semibold transition-colors ${on ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border"}`}
-                          >
-                            {c.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    )}
-                    <div className="divide-y divide-border -mt-1">
-                      {ACTIVE_SERVICES.filter((sv) => serviceCat === "all" || categoryOf(sv.id) === serviceCat).map((sv) => (
-                        <ServiceRow
-                          key={sv.id}
-                          sv={sv}
-                          tariff={tariff}
-                          active={sv.id === serviceId}
-                          onClick={() => { pickService(sv.id); goStep(1); }}
-                        />
-                      ))}
-                    </div>
-
-                    {quickOrders.length === 0 && (
-                      <button onClick={openQuickAdd} className="w-full flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors py-1">
-                        <Plus className="w-3.5 h-3.5" /> Байнгын хүргэлтээ хурдан захиалга болгох
-                      </button>
-                    )}
-                  </>
-                )}
-
-                {/* ── 2–3. Хаанаас / Хаашаа ── */}
-                {(formStep === 1 || formStep === 2) && (() => {
-                  const target = formStep === 1 ? "from" : "to";
-                  const addr = target === "from" ? fromAddr : toAddr;
-                  const setAddr = target === "from" ? setFromAddr : setToAddr;
-                  const detail = target === "from" ? fromDetail : toDetail;
-                  const setDetail = target === "from" ? setFromDetail : setToDetail;
-                  const pos = target === "from" ? fromPos : toPos;
-                  const setPos = target === "from" ? setFromPos : setToPos;
+                {/* ── 1–2. Авах / Хүргэх хаяг ── */}
+                {formStep < 2 && (() => {
+                  const target = formStep === 0 ? "from" : "to";
+                  const isFrom = target === "from";
+                  const addr = isFrom ? fromAddr : toAddr;
+                  const setAddr = isFrom ? setFromAddr : setToAddr;
+                  const setDetail = isFrom ? setFromDetail : setToDetail;
+                  const setPos = isFrom ? setFromPos : setToPos;
                   return (
                     <>
-                      {/* Өмнөх хариултууд — дарж засна */}
-                      <div className="flex flex-wrap gap-2">
-                        <button onClick={() => goStep(0)} className="inline-flex items-center gap-1.5 bg-card border border-border rounded-full pl-2 pr-3 py-1 text-xs hover:border-primary/40">
-                          <SvcIcon id={service?.id} className="w-3.5 h-3.5 text-primary" /> <span className="font-medium max-w-[11rem] truncate">{service?.label}</span>
-                        </button>
-                        {target === "to" && fromAddr && (
-                          <button onClick={() => goStep(1)} className="inline-flex items-center gap-1.5 bg-card border border-border rounded-full pl-2.5 pr-3 py-1 text-xs hover:border-primary/40">
-                            <span className="w-2 h-2 rounded-full bg-green-500" /> <span className="font-medium max-w-[11rem] truncate">{fromAddr}</span>
-                          </button>
-                        )}
-                      </div>
+                      {isFrom && <ServicePick value={serviceId} tariff={tariff} onPick={pickService} />}
 
                       <AddressSearch
+                        key={target}
                         target={target}
-                        value={{ addr, detail, pos }}
+                        value={{ addr, detail: isFrom ? fromDetail : toDetail, pos: isFrom ? fromPos : toPos }}
                         onChange={(v) => {
                           if (v.addr !== undefined) setAddr(v.addr);
                           if (v.detail !== undefined) setDetail(v.detail);
@@ -1043,75 +980,99 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
                         locating={locating}
                         geoErr={geoErr}
                         autoPriceHint={autoPriceService}
-                        onPicked={() => advanceAfterPick(target)}
-                      />
+                      >
+                        {voiceReady && (
+                          <VoiceRecorder
+                            value={isFrom ? fromVoice : toVoice}
+                            onChange={isFrom ? setFromVoice : setToVoice}
+                            hint="Орц, хаалгаа амаар тайлбарлаарай"
+                          />
+                        )}
+                      </AddressSearch>
 
-                      <BottomBar>
+                      {isFrom && (
+                        <>
+                        {quickOrders.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <p className="text-sm font-semibold">Давтан захиалах</p>
+                              <button onClick={() => setQuickEdit((v) => !v)} className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
+                                {quickEdit ? "Болсон" : "Засах"}
+                              </button>
+                            </div>
+                            <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pt-1.5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                              {quickOrders.map((qo) => (
+                                <div key={qo.id} className="relative shrink-0">
+                                  <motion.button
+                                    whileTap={{ scale: 0.96 }}
+                                    onClick={() => (quickEdit ? openQuickEdit(qo) : setConfirmQO(qo))}
+                                    disabled={placingId === qo.id}
+                                    className="flex items-center gap-2 bg-card border border-border rounded-2xl pl-2 pr-3.5 py-2 hover:border-primary/50 transition-colors disabled:opacity-50"
+                                  >
+                                    <span className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center text-lg">{placingId === qo.id ? "…" : qo.emoji}</span>
+                                    <span className="text-sm font-medium max-w-[8rem] truncate">{qo.label}</span>
+                                  </motion.button>
+                                  {quickEdit && (
+                                    <button onClick={() => deleteQuick(qo.id)} aria-label="Устгах" className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-destructive text-white flex items-center justify-center shadow">
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                              <button onClick={openQuickAdd} className="shrink-0 flex items-center gap-1.5 border border-dashed border-border rounded-2xl px-3.5 py-2 text-sm text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors">
+                                <Plus className="w-4 h-4" /> Нэмэх
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {quickOrders.length === 0 && (
+                          <button onClick={openQuickAdd} className="w-full flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors py-1">
+                            <Plus className="w-3.5 h-3.5" /> Байнгын хүргэлтээ хурдан захиалга болгох
+                          </button>
+                        )}
+                        </>
+                      )}
+
+                      {/* Нүүр дээр хаяг хоосон байхад товч санал болгох жагсаалтыг халхлахгүй */}
+                      {(!isFrom || addr.trim()) && <BottomBar navHidden={wizard}>
                         <button
-                          onClick={() => goStep((formStep + 1) as FormStep)}
+                          type="button"
+                          onClick={() => goStep(isFrom ? 1 : 2)}
                           disabled={!addr.trim()}
-                          className="w-full bg-primary text-primary-foreground py-4 rounded-2xl flex items-center justify-center gap-2 font-bold shadow-lg shadow-primary/25 disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed"
+                          className="w-full bg-primary text-primary-foreground py-4 rounded-2xl flex items-center justify-center gap-2 font-bold shadow-lg shadow-primary/25 disabled:bg-secondary disabled:text-muted-foreground disabled:shadow-none disabled:cursor-not-allowed"
                         >
-                          {addr.trim() ? <>Үргэлжлүүлэх <ArrowRight className="w-4 h-4" /></> : target === "from" ? "Авах хаягаа бичнэ үү" : "Хүргэх хаягаа бичнэ үү"}
+                          {!addr.trim() ? "Хүргэх хаягаа бичнэ үү" : <>{isFrom ? "Үргэлжлүүлэх" : "Хаягаа батлах"} <ArrowRight className="w-4 h-4" /></>}
                         </button>
-                      </BottomBar>
+                      </BottomBar>}
                     </>
                   );
                 })()}
 
-                {/* ── 4. Нэмэлт мэдээлэл ── */}
-                {formStep === 3 && (
+                {/* ── 3. Шалгаж батлах ── */}
+                {formStep === 2 && (
                   <>
-                    <PriceCard quote={quote} autoPriceService={autoPriceService} hasFrom={!!fromPos} hasTo={!!toPos} onPick={(t) => setPickerFor(t)} />
-
-                    {/* Хураангуй — мөр бүрийг дарж засна */}
-                    <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
-                      <button onClick={() => goStep(0)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-secondary/40">
-                        <span className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><SvcIcon id={service?.id} className="w-4 h-4" /></span>
-                        <span className="flex-1 min-w-0 text-sm font-semibold truncate">{service?.label}</span>
-                        <span className="text-xs font-semibold text-primary">Засах</span>
-                      </button>
-                      <button onClick={() => goStep(1)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-secondary/40">
-                        <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0 mx-1" />
+                    <div className="bg-card border border-border rounded-2xl divide-y divide-border">
+                      <div className="p-4 flex items-center gap-3">
+                        <span className="w-10 h-10 rounded-xl bg-primary/12 text-primary flex items-center justify-center shrink-0"><SvcIcon id={service?.id} className="w-5 h-5" /></span>
                         <span className="flex-1 min-w-0">
-                          <span className="block text-xs text-muted-foreground">Авах</span>
-                          <span className="block text-sm font-medium truncate">{fromAddr || "—"}{fromPos ? " 📍" : ""}</span>
+                          <span className="block text-xs text-muted-foreground">Үйлчилгээ</span>
+                          <span className="block text-base font-semibold leading-snug">{service?.label}</span>
                         </span>
-                        <span className="text-xs font-semibold text-primary">Засах</span>
-                      </button>
-                      <button onClick={() => goStep(2)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-secondary/40">
-                        <MapPin className="w-4 h-4 text-primary shrink-0 mx-0.5" />
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-xs text-muted-foreground">Хүргэх</span>
-                          <span className="block text-sm font-medium truncate">{toAddr || "—"}{toPos ? " 📍" : ""}</span>
-                        </span>
-                        <span className="text-xs font-semibold text-primary">Засах</span>
-                      </button>
+                        <button type="button" onClick={() => setServicePickerOpen(true)} className="shrink-0 min-h-11 px-3.5 rounded-xl bg-primary/12 text-primary text-sm font-semibold hover:bg-primary/20 transition-colors">Солих</button>
+                      </div>
+                      <AddressSummary label="Авах хаяг" addr={fromAddr} detail={fromDetail} located={!!fromPos} voice={fromVoice} onEdit={() => goStep(0)} />
+                      <AddressSummary label="Хүргэх хаяг" addr={toAddr} detail={toDetail} located={!!toPos} voice={toVoice} onEdit={() => goStep(1)} />
                     </div>
 
-                    {/* Байр, орц, тоот — хаягийн алхмыг автоматаар алгассан тул энд бичнэ */}
-                    <div className="bg-card border border-border rounded-2xl p-3 space-y-2">
-                      <p className="text-sm font-semibold px-1">Байр, орц, тоот <span className="text-xs font-normal text-muted-foreground">(заавал биш)</span></p>
-                      {([
-                        { label: "Авах", value: fromDetail, set: setFromDetail, dot: <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" /> },
-                        { label: "Хүргэх", value: toDetail, set: setToDetail, dot: <MapPin className="w-3.5 h-3.5 text-primary shrink-0" /> },
-                      ] as const).map((f) => (
-                        <label key={f.label} className="flex items-center gap-2.5 bg-secondary/60 rounded-xl px-3 py-2.5 focus-within:ring-2 focus-within:ring-primary/20">
-                          {f.dot}
-                          <input
-                            value={f.value}
-                            onChange={(e) => f.set(e.target.value)}
-                            placeholder={`${f.label}: байр, орц, давхар, тоот`}
-                            className="flex-1 min-w-0 bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
-                          />
-                        </label>
-                      ))}
-                    </div>
+                    {!quote && autoPriceService && (!fromPos || !toPos) && (
+                      <MissingPoints hasFrom={!!fromPos} hasTo={!!toPos} onPick={(t) => setPickerFor(t)} />
+                    )}
 
-                    {/* Ачааны жин — 20кг хүртэлх хүргэлтэд заавал (хүргэгч хэрэгслээ сонгоход тусална) */}
+                    {/* Ачааны жин: 20кг хүртэлх хүргэлтэд заавал (хүргэгч хэрэгслээ сонгоход тусална) */}
                     {needsWeightChoice && (
-                      <div className="space-y-2">
-                        <p className="text-sm font-semibold">Ачааны жин</p>
+                      <div ref={weightRef} className="space-y-2">
+                        <p className="text-sm font-semibold">Ачааны жин {weightMissing && <span className="font-normal text-muted-foreground">· заавал сонгоно</span>}</p>
                         <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Ачааны жин">
                           {WEIGHT_STEPS.map((w) => {
                             const on = cargo.weightKg === w;
@@ -1175,7 +1136,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
                           <span className="text-xs text-muted-foreground">Барааны дүн</span>
                           <span className="text-sm font-bold text-primary font-mono">₮{basketTotal.toLocaleString()}</span>
                         </div>
-                        <p className="text-sm text-muted-foreground">Барааны төлбөрийг газарт нь төлнө. Хүргэлтийн үнийг оператор тогтооно.</p>
+                        <p className="text-sm text-muted-foreground">Барааны төлбөрийг газарт нь төлнө. Доорх дүн зөвхөн хүргэлтийн үнэ.</p>
                       </div>
                     )}
 
@@ -1188,120 +1149,44 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
                     )}
 
                     <div className="space-y-2">
-                      <p className="text-sm font-semibold">Хүргэгчид хэлэх зүйл</p>
+                      <label htmlFor="order-note" className="block text-sm font-semibold">Хүргэгчид хэлэх зүйл <span className="font-normal text-muted-foreground">· заавал биш</span></label>
                       <textarea
+                        id="order-note"
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         rows={3}
                         placeholder={service?.notePlaceholder ?? "Тэмдэглэл — эмзэг эд зүйл, утасдаж ирэх г.м."}
-                        className="w-full bg-card border border-border rounded-2xl px-4 py-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 resize-none"
+                        className="w-full bg-card border border-border rounded-2xl px-4 py-3 text-base placeholder:text-sm placeholder:text-muted-foreground focus:outline-none focus:border-primary/50 resize-none"
                       />
                     </div>
 
-                    <BottomBar>
-                      <button
-                        onClick={handleEstimate}
-                        disabled={!fromAddr.trim() || !toAddr.trim() || weightMissing}
-                        className="w-full bg-primary text-primary-foreground py-4 rounded-2xl flex items-center justify-center gap-2 font-bold shadow-lg shadow-primary/25 disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed"
+                    {quote && <QuoteBreakdown quote={quote} />}
+
+                    <RoutePreview from={fromAddr} to={toAddr} fromPos={fromPos} toPos={toPos} />
+
+                    <p className="text-sm text-muted-foreground text-center">
+                      {quote ? "Төлбөр баталгаажмагц хүргэлтийн цаг тоолж эхэлнэ." : "Оператор үнийг тогтоосны дараа та зөвшөөрөөд төлнө."}
+                    </p>
+
+                    <BottomBar navHidden={wizard}>
+                      <PayBar
+                        amount={quote?.price}
+                        aside={quote ? { label: "Замын зай", value: `≈ ${quote.km.toFixed(1)} км` } : undefined}
                       >
-                        {weightMissing ? "Ачааны жингээ сонгоно уу" : <>Шалгаад захиалах <ArrowRight className="w-4 h-4" /></>}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={handleConfirm}
+                          disabled={placing || (!!quote && routeLoading)}
+                          className="w-full bg-primary text-primary-foreground min-h-13 py-3.5 rounded-xl flex items-center justify-center gap-2 font-bold hover:bg-primary/90 transition-colors disabled:opacity-60"
+                        >
+                          {placing ? <Spinner className="w-5 h-5" /> : weightMissing ? "Ачааны жингээ сонгоно уу" : <>{quote ? "Захиалаад төлөх" : "Захиалга илгээх"} <ArrowRight className="w-4 h-4" /></>}
+                        </button>
+                      </PayBar>
                     </BottomBar>
                   </>
                 )}
                   </motion.div>
                 </AnimatePresence>
-              </div>
-            )}
-
-            {/* CONFIRM */}
-            {orderStep === "confirm" && (
-              <div className="space-y-4">
-                <button onClick={() => setOrderStep("form")} className="text-sm text-muted-foreground flex items-center gap-1 hover:text-foreground">
-                  ← Буцах
-                </button>
-                <h2 style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "1.3rem" }}>Баталгаажуулах</h2>
-
-                {/* Map */}
-                <RoutePreview from={fromAddr} to={toAddr} fromPos={fromPos} toPos={toPos} />
-
-                {/* Route */}
-                <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
-                  {service && (
-                    <div className="flex items-center gap-2.5 border-b border-border pb-3">
-                      <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><SvcIcon id={service.id} className="w-4 h-4" /></span>
-                      <div className="min-w-0">
-                        <p className="text-xs text-muted-foreground">Үйлчилгээ</p>
-                        <p className="text-sm font-medium">{service.label}</p>
-                        {subService && <p className="text-xs text-primary mt-0.5">{subService.label}</p>}
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex gap-3 items-stretch">
-                    <div className="flex flex-col items-center gap-1 pt-1 shrink-0">
-                      <div className="w-2.5 h-2.5 rounded-full bg-green-400" />
-                      <div className="w-px flex-1 bg-border min-h-5" />
-                      <MapPin className="w-3.5 h-3.5 text-primary" />
-                    </div>
-                    <div className="flex-1 space-y-3">
-                      <div>
-                        <p className="text-xs text-muted-foreground">Авах хаяг</p>
-                        <p className="text-sm font-medium">{fromAddr}</p>
-                        {fromDetail && <p className="text-xs text-muted-foreground">{fromDetail}</p>}
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground">Хүргэх хаяг</p>
-                        <p className="text-sm font-medium">{toAddr}</p>
-                        {toDetail && <p className="text-xs text-muted-foreground">{toDetail}</p>}
-                      </div>
-                    </div>
-                  </div>
-                  {(cargo.photoUrl || cargo.weightKg || cargo.fragile || cargo.urgent) && (
-                    <div className="border-t border-border pt-3 flex gap-3 items-center">
-                      {cargo.photoUrl && (
-                        <img src={cargo.photoUrl} alt="Ачаа" className="w-14 h-14 rounded-xl object-cover border border-border shrink-0" />
-                      )}
-                      <div className="flex flex-wrap gap-1.5">
-                        {cargo.weightKg != null && (
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-secondary border border-border">{cargo.weightKg} кг хүртэл</span>
-                        )}
-                        {cargo.fragile && (
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-500">Хэврэг</span>
-                        )}
-                        {cargo.urgent && (
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-500">Яаралтай</span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                  {note && (
-                    <div className="flex gap-2 items-center border-t border-border pt-2 text-xs text-muted-foreground">
-                      <Package className="w-3.5 h-3.5 shrink-0" /> {note}
-                    </div>
-                  )}
-                </div>
-
-                {quote ? (
-                  <QuoteBreakdown quote={quote} />
-                ) : (
-                  <div className="bg-primary/10 border border-primary/30 rounded-2xl p-4">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Clock className="w-4 h-4 text-primary" />
-                      <p className="text-sm font-semibold">Үнэ операторын зүгээс тогтоогдоно</p>
-                    </div>
-                    <p className="text-sm text-muted-foreground">Захиалга өгсний дараа оператор үнийг баталгаажуулна.</p>
-                  </div>
-                )}
-
-                <BottomBar>
-                  <button
-                    onClick={handleConfirm}
-                    disabled={placing || (!!quote && routeLoading)}
-                    className="w-full bg-primary text-primary-foreground py-4 rounded-2xl flex items-center justify-center gap-2 font-bold shadow-lg shadow-primary/25 disabled:opacity-60"
-                  >
-                    {placing ? <Spinner className="w-5 h-5" /> : quote ? <>₮{quote.price.toLocaleString()} — Захиалах <ArrowRight className="w-4 h-4" /></> : <>Хүргэлт захиалах <ArrowRight className="w-4 h-4" /></>}
-                  </button>
-                </BottomBar>
               </div>
             )}
 
@@ -1312,9 +1197,17 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
               // Төлбөр төлөхөөс өмнө захиалагч өөрөө цуцална (дараа нь оператор)
               const canCancel = myOrder.status === "шинэ" || myOrder.status === "үнэ батлах" || myOrder.status === "төлбөр хүлээж байна";
               const onTheWay = myOrder.status === "томилогдсон" || myOrder.status === "авсан";
+              const paid = onTheWay || myOrder.status === "жолооч хайж байна";
               const svc = serviceById(myOrder.serviceId);
               return (
               <div className="space-y-4">
+                {ms >= 0 && view.tone !== "done" && (
+                  <>
+                    <StepPills steps={MILESTONES} current={ms} label="Захиалгын шат" />
+                    {sceneFor(myOrder.status) && <OrderScene kind={sceneFor(myOrder.status)!} />}
+                  </>
+                )}
+
                 {/* 1. Одоогийн төлөв — "Таны ээлж" бол тод өнгөөр */}
                 {view.tone !== "done" && (
                   <div
@@ -1341,6 +1234,22 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
                     </div>
                     <h2 className="mt-2" style={{ fontWeight: 800, fontSize: "1.65rem", lineHeight: 1.12 }}>{view.title}</h2>
                     <p className={`text-sm mt-1.5 leading-relaxed ${view.tone === "cancelled" ? "text-muted-foreground" : "opacity-80"}`}>{view.body}</p>
+
+                    {/* Төлбөр баталгаажсан мөчөөс тоолно */}
+                    {paid && (
+                      <div className="mt-4 pt-4 border-t border-white/15 flex items-end justify-between gap-3">
+                        <div>
+                          <p className="text-xs text-white/70">Төлсөн дүн</p>
+                          <p className="text-xl font-bold tabular">₮{myOrder.price.toLocaleString()}</p>
+                        </div>
+                        {myOrder.searchingSince && (
+                          <div className="text-right">
+                            <p className="text-xs text-white/70">Хүргэлтийн цаг</p>
+                            <p className="text-3xl font-extrabold leading-none mt-1"><DeliveryTimer since={myOrder.searchingSince} /></p>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {onTheWay && myOrder.eta && (
                       <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold">
@@ -1372,22 +1281,6 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
                       </button>
                     )}
                   </div>
-                )}
-
-                {/* 2. Дөрвөн шат — хаана явааг нэг харцаар */}
-                {ms >= 0 && view.tone !== "done" && (
-                  <ol className="grid grid-cols-4 gap-2" aria-label="Захиалгын шат">
-                    {MILESTONES.map((m, i) => {
-                      const state = i < ms ? "done" : i === ms ? "current" : "todo";
-                      return (
-                        <li key={m} className="min-w-0">
-                          <span className={`block h-1.5 rounded-full mb-2 ${state === "todo" ? "bg-border" : "bg-primary"} ${state === "current" ? "animate-pulse" : ""}`} />
-                          <span className={`flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold mb-1 ${state === "todo" ? "bg-secondary text-muted-foreground" : "bg-primary text-primary-foreground"}`}>{i + 1}</span>
-                          <span className={`block text-xs leading-tight ${state === "todo" ? "text-muted-foreground" : "text-foreground font-semibold"}`}>{m}</span>
-                        </li>
-                      );
-                    })}
-                  </ol>
                 )}
 
                 {!viewAs && (view.tone === "wait" || view.tone === "action") && (
@@ -1493,6 +1386,12 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
                     <div className="flex justify-between gap-4"><dt className="text-muted-foreground shrink-0">Хүргэх</dt><dd className="text-right">{myOrder.toDetail || myOrder.toAddress}</dd></div>
                     {myOrder.packageNote && myOrder.packageNote !== "Тэмдэглэлгүй" && (
                       <div className="flex justify-between gap-4"><dt className="text-muted-foreground shrink-0">Тэмдэглэл</dt><dd className="text-right">{myOrder.packageNote}</dd></div>
+                    )}
+                    {(myOrder.fromVoiceUrl || myOrder.toVoiceUrl) && (
+                      <div className="space-y-2">
+                        <VoicePlayer url={myOrder.fromVoiceUrl} label="Авах хаягийн дуут тайлбар" />
+                        <VoicePlayer url={myOrder.toVoiceUrl} label="Хүргэх хаягийн дуут тайлбар" />
+                      </div>
                     )}
                     <div className="flex justify-between gap-4">
                       <dt className="text-muted-foreground">Хүргэлтийн үнэ</dt>
@@ -1854,7 +1753,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
       />
 
       {/* Доод цэс — голд нь үргэлж харагдах "Захиалах" */}
-      <nav aria-label="Үндсэн цэс" className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-card/95 backdrop-blur-xl border-t border-border pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Үндсэн цэс" className={`${wizard ? "hidden" : ""} md:hidden fixed bottom-0 inset-x-0 z-40 bg-card/95 backdrop-blur-xl border-t border-border pb-[env(safe-area-inset-bottom)]`}>
         <div className="max-w-sm mx-auto grid grid-cols-5 h-[4.75rem]">
           {([
             { key: "order" as AppTab, label: "Нүүр", icon: Home, badge: 0 },
