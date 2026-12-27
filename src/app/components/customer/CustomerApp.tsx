@@ -13,7 +13,7 @@ import { Spinner } from "../shared/Spinner";
 import { SettingsPage } from "./SettingsPage";
 import { OrderHistory } from "./OrderHistory";
 import { PARTNER_CATEGORIES, type Partner, type PartnerCategory } from "./partners";
-import { SERVICES, serviceById, subServiceById, visibleSubs, SERVICE_CATEGORIES, categoryOf, type ServiceCategory } from "./services";
+import { ACTIVE_SERVICES, ACTIVE_CATEGORIES, isActiveService, serviceById, subServiceById, visibleSubs, categoryOf, type ServiceCategory } from "./services";
 import { serviceIcon } from "./serviceIcons";
 import { ServiceThumb } from "./ServiceThumb";
 import { ServiceRow } from "./ServiceRow";
@@ -52,7 +52,7 @@ function useIsDesktop(): boolean {
 const CUSTOMER_HELP_STEPS = [
   "Утасны дугаараа оруулж нэг л удаа бүртгүүлнэ.",
   "\"Хаашаа хүргэх вэ?\" дээр авах болон хүргэх хаягаа бичнэ.",
-  "Үйлчилгээ нь бараа хүргэлт байна. Өөр үйлчилгээ (ачааны машин, кран, хүүхэд хүргэлт г.м.) хэрэгтэй бол \"Солих\" дарна.",
+  "Үйлчилгээ нь бараа хүргэлт байна. Өөр үйлчилгээ (20кг-аас дээш ачаа, хүүхэд хүргэлт) хэрэгтэй бол \"Солих\" дарна.",
   "Захиалга илгээгээд хүлээнэ — оператор үнийг тогтооно.",
   "Апп дээрээ ирсэн үнийг баталгаажуулна.",
   "Хүргэгч томилогдож, ачааг хүргэнэ — статусыг Захиалга tab дээрээс шууд хараарай.",
@@ -357,10 +357,10 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
   const [toDetail, setToDetail] = useState(draft.toDetail ?? "");
   const [note, setNote] = useState(draft.note ?? "");
   const [serviceId, setServiceId] = useState<string>(
-    draft.serviceId && serviceById(draft.serviceId) ? draft.serviceId : SERVICES[0].id,
+    draft.serviceId && isActiveService(draft.serviceId) ? draft.serviceId : ACTIVE_SERVICES[0].id,
   );
   const [serviceCat, setServiceCat] = useState<"all" | ServiceCategory>("all");
-  const [subServiceId, setSubServiceId] = useState<string | null>(draft.subServiceId ?? null);
+  const [subServiceId, setSubServiceId] = useState<string | null>(isActiveService(draft.serviceId) ? draft.subServiceId ?? null : null);
   const [cargo, setCargo] = useState<CargoInfo>({ fragile: false, urgent: false });
   const [basket, setBasket] = useState<BasketItem[]>([]);
   const [basketPartnerId, setBasketPartnerId] = useState<string | null>(null);
@@ -649,7 +649,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
         fromDetail: qo.fromDetail || qo.fromAddress,
         toDetail: qo.toDetail || qo.toAddress,
         packageNote: qo.label,
-        serviceId: SERVICES[0].id, // хурдан захиалга = бараа хүргэлт
+        serviceId: ACTIVE_SERVICES[0].id, // хурдан захиалга = бараа хүргэлт
         price: 0, distance: 0, // үнийг оператор тогтооно
         customerName: userName, customerPhone: userPhone, customerId: userId,
       });
@@ -787,8 +787,10 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
   function repeatOrder(o: Order) {
     if (blockIfUnverified()) return;
     setMyOrderId(null);
-    setServiceId(serviceById(o.serviceId) ? o.serviceId! : SERVICES[0].id);
-    setSubServiceId(o.subServiceId ?? null);
+    // Түр хаалттай үйлчилгээ байсан бол хаягийг нь бөглөөд үйлчилгээг шинээр сонгуулна
+    const available = !o.serviceId || isActiveService(o.serviceId);
+    setServiceId(available && o.serviceId ? o.serviceId : ACTIVE_SERVICES[0].id);
+    setSubServiceId(available ? o.subServiceId ?? null : null);
     setFromAddr(o.fromAddress);
     setFromDetail(o.fromDetail && o.fromDetail !== o.fromAddress ? o.fromDetail : "");
     setToAddr(o.toAddress);
@@ -798,7 +800,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
     setNote("");
     setCargo({ fragile: !!o.fragile, urgent: false, handToHand: !!o.handToHand });
     setOrderStep("form");
-    setFormStep(3);
+    setFormStep(available ? 3 : 0);
     setAppTab("order");
     window.scrollTo({ top: 0 });
   }
@@ -965,8 +967,9 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
                       </div>
                     )}
 
+                    {ACTIVE_CATEGORIES.length > 0 && (
                     <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Үйлчилгээний ангилал">
-                      {SERVICE_CATEGORIES.map((c) => {
+                      {ACTIVE_CATEGORIES.map((c) => {
                         const on = serviceCat === c.id;
                         return (
                           <button
@@ -982,8 +985,9 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
                         );
                       })}
                     </div>
+                    )}
                     <div className="divide-y divide-border -mt-1">
-                      {SERVICES.filter((sv) => serviceCat === "all" || categoryOf(sv.id) === serviceCat).map((sv) => (
+                      {ACTIVE_SERVICES.filter((sv) => serviceCat === "all" || categoryOf(sv.id) === serviceCat).map((sv) => (
                         <ServiceRow
                           key={sv.id}
                           sv={sv}
@@ -1780,7 +1784,7 @@ export function CustomerApp({ ordersOpen = true, onCheckOrdersOpen, orders, part
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {SERVICES.map((sv) => {
+              {ACTIVE_SERVICES.map((sv) => {
                 const active = sv.id === serviceId;
                 return (
                   <button

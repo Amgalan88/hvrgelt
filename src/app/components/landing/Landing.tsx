@@ -5,7 +5,7 @@ import {
   ArrowRight, ChevronRight, Phone, Clock, MapPin, Truck, Package, Zap, BadgeCheck, Smartphone, Bike, IdCard, Navigation, type LucideIcon,
 } from "lucide-react";
 import { Logo, LogoMark } from "../shared/Logo";
-import { SERVICES, SERVICE_CATEGORIES, categoryOf, type ServiceCategory } from "../customer/services";
+import { ACTIVE_SERVICES, ACTIVE_CATEGORIES, categoryOf, type ServiceCategory } from "../customer/services";
 import { SERVICE_ICON } from "../customer/serviceIcons";
 import { ServiceRow } from "../customer/ServiceRow";
 import { PHONES, WORK_HOURS, CITY, SOCIAL, SITE, COMPANY } from "../../lib/contact";
@@ -61,7 +61,7 @@ function InstagramIcon() {
 
 /** Апп-ын жинхэнэ эхний дэлгэцийн жижигрүүлсэн загвар — hero-д бүтээгдэхүүнээ харуулна */
 function PhonePreview() {
-  const rows = SERVICES.slice(0, 5);
+  const rows = ACTIVE_SERVICES.slice(0, 5);
   return (
     <div className="relative ml-auto w-[280px] rounded-2xl bg-[#0b0d12] p-[10px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] ring-1 ring-white/10" aria-hidden>
       <div className="rounded-2xl overflow-hidden bg-[#f7f5f2] text-[#16181d]">
@@ -197,7 +197,7 @@ function SectionHead({ title, body }: { title: string; body: string }) {
 export function Landing({ hasSession, onStart, onLegal, tariff = null }: LandingProps) {
   const year = new Date().getFullYear();
   const [cat, setCat] = useState<"all" | ServiceCategory>("all");
-  const pool = cat === "all" ? SERVICES : SERVICES.filter((sv) => categoryOf(sv.id) === cat);
+  const pool = cat === "all" ? ACTIVE_SERVICES : ACTIVE_SERVICES.filter((sv) => categoryOf(sv.id) === cat);
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -257,7 +257,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
                 <span style={{ color: "var(--brand)" }}>Дархандаа.</span>
               </h1>
               <p className="text-white/85 text-base md:text-lg leading-relaxed max-w-md">
-                Илгээмжээс эхлээд крантай машин хүртэл — нэг апп-аас захиалж, хүргэгчээ газрын зураг дээр хянаарай.
+                Жижиг илгээмж, том ачаа, хүүхдийн хүргэлт — нэг апп-аас захиалж, хүргэгчээ газрын зураг дээр хянаарай.
               </p>
 
               <div className="flex flex-col items-start gap-1 max-w-md w-full">
@@ -319,10 +319,11 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
       <main className="max-w-6xl mx-auto px-5 md:px-8">
         {/* ── Үйлчилгээ ── */}
         <section id="services" className="py-12 md:py-20 scroll-mt-4">
-          <SectionHead title="Жижиг илгээмжээс хүнд техник хүртэл" body="Есөн төрлийн үйлчилгээ нэг дор. Сонгосон үйлчилгээндээ тохирох хүргэгч эсвэл техник томилогдоно." />
+          <SectionHead title="Юу хүргүүлэх вэ?" body="Үйлчилгээгээ сонгоход тохирох хүргэгч томилогдоно." />
 
+          {ACTIVE_CATEGORIES.length > 0 && (
           <div className="flex gap-2 overflow-x-auto mt-6 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Үйлчилгээний ангилал">
-            {SERVICE_CATEGORIES.map((c) => {
+            {ACTIVE_CATEGORIES.map((c) => {
               const on = cat === c.id;
               return (
                 <button
@@ -340,6 +341,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
               );
             })}
           </div>
+          )}
 
           <ul className="mt-3 grid md:grid-cols-2 md:gap-x-12">
             {pool.map((sv) => (
@@ -454,7 +456,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
           <div>
             <p className="text-white font-semibold mb-1">Үйлчилгээ</p>
             <ul className="text-sm">
-              {SERVICES.slice(0, 5).map((sv) => (
+              {ACTIVE_SERVICES.slice(0, 5).map((sv) => (
                 <li key={sv.id}>
                   <button type="button" onClick={() => onStart("customer")} className="min-h-11 flex items-center font-normal text-sm leading-snug hover:text-white text-left">{sv.label}</button>
                 </li>

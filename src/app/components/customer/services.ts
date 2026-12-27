@@ -134,6 +134,17 @@ export const SERVICES: Service[] = [
   },
 ];
 
+// Одоогоор захиалж болох үйлчилгээ. Бусдыг нь түр нуусан — буцааж нээхдээ id-г нь
+// энд нэмнэ (truck-2t, truck-big, crane, vacuum, excavator, bobcat).
+// SERVICES-ээс бүү устга: хуучин захиалгын нэр, дүрс тэндээс гарна.
+const ACTIVE_SERVICE_IDS = ["goods", "goods-heavy", "kids"];
+
+export const ACTIVE_SERVICES: Service[] = SERVICES.filter((s) => ACTIVE_SERVICE_IDS.includes(s.id));
+
+export function isActiveService(id?: string): boolean {
+  return ACTIVE_SERVICES.some((s) => s.id === serviceById(id)?.id);
+}
+
 // Хуучин id-ууд (migration 11-ийн үеийн 5 үйлчилгээ) — өмнөх захиалгууд
 // хоосон харагдахгүйн тулд шинэ үйлчилгээ рүү хөрвүүлнэ.
 const LEGACY_IDS: Record<string, string> = {
@@ -186,6 +197,12 @@ const SERVICE_CATEGORY: Record<string, ServiceCategory> = {
   excavator: "equipment",
   bobcat: "equipment",
 };
+
+/** Нээлттэй үйлчилгээтэй ангиллын чипүүд. Нэг л ангилал байвал чип хэрэггүй (хоосон) */
+export const ACTIVE_CATEGORIES = (() => {
+  const used = SERVICE_CATEGORIES.filter((c) => c.id !== "all" && ACTIVE_SERVICES.some((s) => categoryOf(s.id) === c.id));
+  return used.length > 1 ? [SERVICE_CATEGORIES[0], ...used] : [];
+})();
 
 /** Өдөр тутам хамгийн их захиалагддаг 3 үйлчилгээ — том картоор */
 export const FEATURED_SERVICE_IDS = ["goods", "goods-heavy", "truck-2t"] as const;
