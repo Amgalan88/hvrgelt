@@ -47,7 +47,7 @@ export interface Order {
   toLat?: number;
   toLng?: number;
   packageNote: string;
-  /** Хаягийн дуут тайлбар (migration 27) */
+  /** Хаягийн дуут тайлбар (lib/voiceNote.ts) */
   fromVoiceUrl?: string;
   toVoiceUrl?: string;
   serviceId?: string;     // services.ts — үндсэн үйлчилгээ

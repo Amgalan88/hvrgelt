@@ -62,7 +62,6 @@ function InstagramIcon() {
 
 /** Апп-ын жинхэнэ эхний дэлгэцийн жижигрүүлсэн загвар — hero-д бүтээгдэхүүнээ харуулна */
 function PhonePreview() {
-  const rows = ACTIVE_SERVICES.slice(0, 3);
   return (
     <div className="relative ml-auto w-[280px] rounded-2xl bg-[#0b0d12] p-[10px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] ring-1 ring-white/10" aria-hidden>
       <div className="rounded-2xl overflow-hidden bg-[#f7f5f2] text-[#16181d]">
@@ -83,19 +82,17 @@ function PhonePreview() {
           </div>
           <div className="[&_svg]:h-20 text-[#16181d]"><OrderScene kind="pickup" /></div>
           <p className="text-lg font-bold leading-tight">Авах хаягаа оруулна уу</p>
-          <div className="grid grid-cols-3 gap-1.5">
-            {rows.map((sv, i) => {
-              const Icon = SERVICE_ICON[sv.id] ?? Package;
-              return (
-                <span key={sv.id} className={`h-14 rounded-xl flex items-center justify-center border-2 ${i === 0 ? "border-[#ff6028] bg-[#ff6028]/10 text-[#d9480f]" : "border-transparent bg-white text-[#646976]"}`}>
-                  <Icon className="w-5 h-5" />
-                </span>
-              );
-            })}
-          </div>
-          <div className="rounded-xl bg-white p-3">
-            <p className="text-xs font-semibold">Авах хаяг</p>
-            <p className="mt-1.5 rounded-lg border border-black/10 px-2.5 py-2 text-xs text-[#646976]">Дархан бүсийн карго</p>
+          <div className="rounded-xl bg-white px-3 py-2.5 text-xs divide-y divide-black/10">
+            <div className="pb-2">
+              <p className="font-bold">Авах хаяг</p>
+              <p className="mt-1.5 rounded-lg border border-black/10 bg-[#f7f5f2] px-2.5 pt-2 pb-5">Дархан бүсийн карго</p>
+            </div>
+            {[["GPS байршил", "Хавсаргасан ✓"], ["Дуут мессеж", "Бичих"]].map(([t, b]) => (
+              <div key={t} className="flex items-center justify-between py-1.5 last:pb-0">
+                <span className="font-semibold">{t}</span>
+                <span className="rounded-lg bg-[#ff6028]/12 px-2 py-1.5 font-bold text-[#d9480f]">{b}</span>
+              </div>
+            ))}
           </div>
           <span className="flex items-center justify-center gap-1.5 rounded-xl bg-[#ff6028] text-white text-sm font-bold py-3">Үргэлжлүүлэх <ArrowRight className="w-4 h-4" /></span>
         </div>

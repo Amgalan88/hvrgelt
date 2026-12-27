@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Mic, Square, RotateCcw, X, Volume2 } from "lucide-react";
+import { X, Volume2 } from "lucide-react";
+import { softBtn } from "./OrderCard";
 import { VOICE_MAX_SEC, blobToDataUrl, uploadVoice, voiceMimeType, voicePlayUrl, voiceRecordable } from "../../lib/voice";
 import { formatElapsed } from "./PayBar";
 
 /** Хаягаа амаар тайлбарлах: бичих → сонсох → дахин бичих / арилгах */
 export function VoiceRecorder({
-  value, onChange, hint,
+  value, onChange,
 }: {
   value: string | null;
   onChange: Dispatch<SetStateAction<string | null>>;
-  hint: string;
 }) {
   const [phase, setPhase] = useState<"idle" | "asking" | "recording">("idle");
   const [sec, setSec] = useState(0);
@@ -98,34 +98,24 @@ export function VoiceRecorder({
 
   const recording = phase === "recording";
   return (
-    <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">Дуут тайлбар{!value && <span className="font-normal text-muted-foreground"> · заавал биш</span>}</p>
-          <p className="text-xs text-muted-foreground mt-0.5" role="status">
-            {recording ? <span className="text-destructive font-semibold tabular">● {formatElapsed(sec)} / {formatElapsed(VOICE_MAX_SEC)}</span> : value ? "Бичигдлээ" : hint}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={recording ? stop : start}
-          disabled={phase === "asking"}
-          className={`shrink-0 min-h-11 px-3.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 ${
-            recording ? "bg-destructive text-white" : "bg-primary/12 text-primary hover:bg-primary/20"
-          }`}
-        >
-          {recording ? <><Square className="w-3.5 h-3.5 fill-current" /> Зогсоох</> : value ? <><RotateCcw className="w-4 h-4" /> Дахин бичих</> : <><Mic className="w-4 h-4" /> Бичих</>}
+    <div className="py-2.5 last:pb-0">
+      <div className="flex items-center justify-between gap-2.5">
+        <p className="text-base">Дуут мессеж{!value && <span className="text-[13px] text-muted-foreground"> · Заавал биш</span>}</p>
+        <button type="button" onClick={recording ? stop : start} disabled={phase === "asking"} className={softBtn}>
+          {recording ? "Зогсоох" : value ? "Дахин бичих" : "Бичих"}
         </button>
       </div>
       {value && !recording && (
-        <div className="flex items-center gap-1">
-          <audio controls preload="metadata" src={value.startsWith("data:") ? value : voicePlayUrl(value)} className="flex-1 min-w-0 h-11" aria-label="Бичсэн дуут тайлбар" />
-          <button type="button" onClick={() => onChange(null)} aria-label="Дуут тайлбар арилгах" className="shrink-0 w-11 h-11 flex items-center justify-center text-muted-foreground hover:text-destructive">
+        <div className="mt-1.5 flex items-center gap-1">
+          <audio controls preload="metadata" src={value.startsWith("data:") ? value : voicePlayUrl(value)} className="flex-1 min-w-0 h-11" aria-label="Бичсэн дуут мессеж" />
+          <button type="button" onClick={() => onChange(null)} aria-label="Дуут мессеж арилгах" className="shrink-0 w-11 h-11 flex items-center justify-center text-muted-foreground hover:text-destructive">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
-      {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
+      <p className={`text-[13px] ${error ? "text-destructive" : "text-muted-foreground"} ${recording || error ? "mt-2" : ""}`} role="status">
+        {recording ? <>Бичиж байна <span className="tabular font-bold text-foreground">{formatElapsed(sec)}</span>. Дээд тал нь {VOICE_MAX_SEC} секунд.</> : error}
+      </p>
     </div>
   );
 }

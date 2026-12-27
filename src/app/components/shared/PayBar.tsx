@@ -25,7 +25,7 @@ export function DeliveryTimer({ since }: { since?: string }) {
   }, [running, start]);
   return (
     <span className="tabular" role="timer" aria-label="Хүргэлтийн цаг">
-      {running ? formatElapsed((now - start) / 1000) : "00:00"}
+      {running ? formatElapsed((now - start) / 1000) : "—"}
     </span>
   );
 }
@@ -44,22 +44,22 @@ export function PayBar({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl bg-[#16181d] text-white p-4 ring-1 ring-white/10">
-      <div className="flex items-end justify-between gap-3">
+    <div className="rounded-[14px] bg-[#16181d] text-white p-3 ring-1 ring-white/10">
+      <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0">
-          <p className="text-xs text-white/70">{label}</p>
+          <p className="text-base">{label}</p>
           {amount
-            ? <p className="text-[1.75rem] leading-tight font-extrabold tabular">₮{amount.toLocaleString()}</p>
+            ? <p className="text-[1.45rem] leading-snug font-extrabold tabular">{amount.toLocaleString()} ₮</p>
             : <p className="text-lg leading-snug font-bold">{fallback}</p>}
         </div>
         {aside && (
           <div className="text-right shrink-0">
-            <p className="text-xs text-white/70">{aside.label}</p>
-            <p className="text-xl leading-tight font-bold tabular">{aside.value}</p>
+            <p className="text-base">{aside.label}</p>
+            <p className="text-[1.2rem] leading-snug font-bold tabular">{aside.value}</p>
           </div>
         )}
       </div>
-      {children && <div className="mt-3">{children}</div>}
+      {children && <div className="mt-2.5 space-y-2.5">{children}</div>}
     </div>
   );
 }

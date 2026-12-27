@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { QrCode, Loader2, CheckCircle, RefreshCw, FlaskConical, X, AlertTriangle, Phone } from "lucide-react";
+import { Loader2, CheckCircle, FlaskConical, X } from "lucide-react";
 import { PHONES } from "../../lib/contact";
 import { DeliveryTimer, PayBar } from "../shared/PayBar";
+import { OrderCard, OrderRow, mainBtn, softBtn } from "../shared/OrderCard";
 import type { Order } from "../shared/types";
 import type { PaymentIntent } from "../shared/store";
 import type { QpayBank } from "../../lib/mockQpay";
@@ -83,118 +84,64 @@ export function PaymentPanel({ order, createPayment, checkPayment, test = false,
     ? intent.qrImage.startsWith("data:") ? intent.qrImage : `data:image/png;base64,${intent.qrImage}`
     : null;
 
+  const online = !!intent && !intent.manual;
   return (
-    <div className="space-y-3">
-      <PayBar label="Нийт төлбөр" amount={order.price} aside={{ label: "Хүргэлтийн цаг", value: <DeliveryTimer /> }}>
-        <p className="text-sm text-white/75">Төлбөр баталгаажмагц цаг тоолж, хүргэгч хуваарилагдана.</p>
+    <div className="space-y-3.5">
+      <PayBar amount={order.price} aside={{ label: "Хүргэлтийн цаг", value: <DeliveryTimer /> }}>
+        {loading ? (
+          <button type="button" disabled className={mainBtn}><Loader2 className="w-5 h-5 animate-spin" /> Нэхэмжлэх үүсгэж байна</button>
+        ) : online && intent.checkoutUrl && !intent.banks?.length ? (
+          <a href={intent.checkoutUrl} target="_blank" rel="noreferrer" className={mainBtn}>Төлбөр төлөх</a>
+        ) : !online ? (
+          <button type="button" onClick={() => setAttempt((n) => n + 1)} className={mainBtn}>Дахин оролдох</button>
+        ) : null}
+        {online && (
+          <button type="button" onClick={checkQpay} disabled={confirming || !intent.paymentId} className="w-full min-h-11 rounded-[10px] bg-white/12 text-white text-base font-bold inline-flex items-center justify-center gap-2 hover:bg-white/20 transition-colors disabled:opacity-60">
+            {confirming && <Loader2 className="w-4 h-4 animate-spin" />} Төлсөн, шалгах
+          </button>
+        )}
       </PayBar>
 
-      {loading ? (
-        <div className="bg-card border border-border rounded-2xl p-8 flex flex-col items-center gap-3">
-          <Loader2 className="w-6 h-6 text-primary animate-spin" />
-          <p className="text-xs text-muted-foreground">Нэхэмжлэх үүсгэж байна...</p>
-        </div>
-      ) : intent && !intent.manual ? (
-        <div className="bg-card border border-border rounded-2xl p-4 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <QrCode className="w-4 h-4 text-primary" />
-              <p className="text-sm font-semibold">{intent.provider === "byl" ? "Онлайн төлөх — QPay, карт" : `${intent.provider.toUpperCase()}-ээр төлөх`}</p>
-            </div>
-            {intent.test && (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                <FlaskConical className="w-3 h-3" /> ТУРШИЛТ
-              </span>
-            )}
-          </div>
+      {checkMsg && <p className="text-sm text-amber-600 dark:text-amber-400" role="status">{checkMsg}</p>}
 
+      {online && (qrSrc || !!intent.banks?.length) && (
+        <OrderCard>
+          {intent.test && <p className="pb-2.5 text-[13px] font-bold text-amber-600 dark:text-amber-400">Туршилтын горим: жинхэнэ мөнгө шилжихгүй.</p>}
           {qrSrc && (
-            <div className="text-center">
-              <img src={qrSrc} alt="Төлбөрийн QR" className="w-48 h-48 mx-auto rounded-2xl bg-white p-2 border border-border" />
-              {intent.invoiceId && (
-                <p className="text-xs text-muted-foreground mt-1.5 font-mono">Нэхэмжлэх {intent.invoiceId}</p>
-              )}
+            <div className="py-2.5 first:pt-0 last:pb-0 text-center">
+              <img src={qrSrc} alt="Төлбөрийн QR" className="w-48 h-48 mx-auto rounded-[9px] bg-white p-2 border border-border" />
+              {intent.invoiceId && <p className="text-[13px] text-muted-foreground mt-1.5">Нэхэмжлэх {intent.invoiceId}</p>}
             </div>
           )}
-
-          {/* Банк бүрийн апп руу — QPay-ийн urls[] */}
-          {intent.banks && intent.banks.length > 0 ? (
-            <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">Эсвэл банкны апп-аа сонгоно уу</p>
-              <div className="grid grid-cols-4 gap-2">
+          {!!intent.banks?.length && (
+            <div className="py-2.5 first:pt-0 last:pb-0">
+              <p className="text-base font-bold">Банкны апп-аа сонгоно уу</p>
+              <div className="mt-2 grid grid-cols-4 gap-2">
                 {intent.banks.map((b) => (
-                  <button
-                    key={b.name}
-                    onClick={() => openBank(b)}
-                    className="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-secondary transition-colors"
-                  >
+                  <button key={b.name} onClick={() => openBank(b)} className="flex flex-col items-center gap-1.5 rounded-[10px] p-2 hover:bg-secondary transition-colors">
                     {b.logo ? (
-                      <img src={b.logo} alt="" className="w-11 h-11 rounded-xl object-cover" />
+                      <img src={b.logo} alt="" className="w-11 h-11 rounded-[10px] object-cover" />
                     ) : (
-                      <span className="w-11 h-11 rounded-xl bg-secondary border border-border flex items-center justify-center text-sm font-bold">
-                        {b.name.slice(0, 1)}
-                      </span>
+                      <span className="w-11 h-11 rounded-[10px] bg-secondary flex items-center justify-center text-sm font-bold">{b.name.slice(0, 1)}</span>
                     )}
                     <span className="text-xs leading-tight text-center line-clamp-2">{b.name.replace(" банк", "")}</span>
                   </button>
                 ))}
               </div>
             </div>
-          ) : intent.checkoutUrl ? (
-            <div className="space-y-2">
-              <a
-                href={intent.checkoutUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-center gap-2 w-full bg-primary text-primary-foreground py-4 rounded-2xl font-bold hover:bg-primary/90 transition-colors"
-              >
-                ₮{order.price.toLocaleString()} төлөх
-              </a>
-              <p className="text-xs text-muted-foreground text-center">
-                {intent.provider === "byl"
-                  ? "Byl-ийн аюулгүй хуудас нээгдэнэ — QPay эсвэл банкны картаар төлнө. Төлсний дараа энэ апп руу буцаарай."
-                  : "Банкны хуудас нээгдэнэ. Төлсний дараа энэ апп руу буцаарай."}
-              </p>
-            </div>
-          ) : null}
+          )}
+        </OrderCard>
+      )}
 
-          <button
-            onClick={checkQpay}
-            disabled={confirming || !intent.paymentId}
-            className="w-full border border-border text-muted-foreground py-3 rounded-xl text-sm font-semibold hover:text-foreground hover:border-primary/40 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${confirming ? "animate-spin" : ""}`} /> Төлбөрөө шалгах
-          </button>
-          {checkMsg && <p className="text-xs text-amber-600 dark:text-amber-400 text-center">{checkMsg}</p>}
-          <p className="text-sm text-muted-foreground text-center">
-            {intent.test
-              ? "Туршилтын горим — жинхэнэ мөнгө шилжихгүй. Банк сонгоод төлбөрийг дуурайна."
-              : "Төлбөр орсныг систем автоматаар шалгана. Хэдэн секунд болж магадгүй."}
-          </p>
-        </div>
-      ) : (
-        <div className="bg-card border border-amber-500/30 rounded-2xl p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <p className="text-sm font-semibold">Онлайн төлбөр түр ажиллахгүй байна</p>
-          </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {intent?.error && intent.error !== "Онлайн төлбөр түр ажиллахгүй байна." ? `${intent.error} ` : ""}
-            Хэсэг хугацааны дараа дахин оролдоно уу. Яаралтай бол оператортой холбогдоорой.
-          </p>
-          <button
-            onClick={() => setAttempt((n) => n + 1)}
-            className="w-full bg-primary text-primary-foreground py-3.5 rounded-xl flex items-center justify-center gap-2 font-semibold"
-          >
-            <RefreshCw className="w-4 h-4" /> Дахин оролдох
-          </button>
-          <a
-            href={`tel:${PHONES[0].tel}`}
-            className="w-full border border-border py-3 rounded-xl flex items-center justify-center gap-2 text-sm font-semibold"
-          >
-            <Phone className="w-4 h-4" /> Оператор · {PHONES[0].label}
-          </a>
-        </div>
+      {!loading && !online && (
+        <OrderCard>
+          <OrderRow title="Онлайн төлбөр түр ажиллахгүй байна" action={<a href={`tel:${PHONES[0].tel}`} className={softBtn}>Залгах</a>}>
+            <span className="text-sm text-muted-foreground">
+              {intent?.error && intent.error !== "Онлайн төлбөр түр ажиллахгүй байна." ? `${intent.error} ` : ""}
+              Дахин оролдоно уу. Яаралтай бол оператор {PHONES[0].label} руу залгаарай.
+            </span>
+          </OrderRow>
+        </OrderCard>
       )}
 
       {/* Туршилтын банкны апп — жинхэнэ QPay-д энэ хэсэг банкны апп өөрөө болно */}

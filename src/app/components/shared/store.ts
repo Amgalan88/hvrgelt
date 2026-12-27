@@ -6,6 +6,7 @@ import { useState, useCallback, useEffect } from "react";
 import type { Order, OrderStatus, CourierUser, CourierDocs, PartnerProduct, OrderRating, BasketItem } from "./types";
 import type { Partner, PartnerCategory } from "../customer/partners";
 import { supabase } from "../../lib/supabase";
+import { packNote, unpackNote } from "../../lib/voiceNote";
 import { normalizePhone } from "../../lib/phone";
 
 export interface FeedbackRow {
@@ -126,6 +127,7 @@ function isMissingColumn(error: { message?: string; code?: string } | null): boo
 
 // ── Row ↔ camelCase mappers ───────────────────────────────────────────
 function rowToOrder(r: any): Order {
+  const { note, from: fromVoiceUrl, to: toVoiceUrl } = unpackNote(r.package_note);
   return {
     id: r.id,
     fromAddress: r.from_address,
@@ -138,9 +140,9 @@ function rowToOrder(r: any): Order {
     fromLng: r.from_lng ?? undefined,
     toLat: r.to_lat ?? undefined,
     toLng: r.to_lng ?? undefined,
-    packageNote: r.package_note,
-    fromVoiceUrl: r.from_voice_url ?? undefined,
-    toVoiceUrl: r.to_voice_url ?? undefined,
+    packageNote: note,
+    fromVoiceUrl,
+    toVoiceUrl,
     serviceId: r.service_id ?? undefined,
     subServiceId: r.sub_service_id ?? undefined,
     cargoPhotoUrl: r.cargo_photo_url ?? undefined,
@@ -483,7 +485,7 @@ export function useStore() {
         to_address: order.toAddress,
         from_detail: order.fromDetail,
         to_detail: order.toDetail,
-        package_note: order.packageNote,
+        package_note: packNote(order.packageNote, { from: order.fromVoiceUrl, to: order.toVoiceUrl }),
         price: order.price,
         distance: order.distance,
         // Байршлаар шууд үнэ бодсон бол оператор хүлээхгүй, шууд төлбөр рүү
@@ -517,14 +519,7 @@ export function useStore() {
       };
       // Гараас гарт (migration 20) — байхгүй бол дараагийн оролдлогод хасагдана
       const v20 = { hand_to_hand: order.handToHand ?? false };
-      // Дуут тайлбар (migration 27): зөвхөн бичсэн үед илгээнэ
-      const voice = order.fromVoiceUrl || order.toVoiceUrl
-        ? { from_voice_url: order.fromVoiceUrl ?? null, to_voice_url: order.toVoiceUrl ?? null }
-        : {};
-      let { data, error } = await supabase.from("orders").insert({ ...base, ...extra, ...geo, ...v20, ...voice }).select("id").single();
-      if (error && isMissingColumn(error)) {
-        ({ data, error } = await supabase.from("orders").insert({ ...base, ...extra, ...geo, ...v20 }).select("id").single());
-      }
+      let { data, error } = await supabase.from("orders").insert({ ...base, ...extra, ...geo, ...v20 }).select("id").single();
       if (error && isMissingColumn(error)) {
         ({ data, error } = await supabase.from("orders").insert({ ...base, ...extra, ...geo }).select("id").single());
       }
