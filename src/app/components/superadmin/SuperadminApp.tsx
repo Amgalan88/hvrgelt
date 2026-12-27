@@ -127,7 +127,7 @@ function OperatorModal({ initial, onSave, onClose }: {
         <button
           onClick={() => { if (name && username && passwordOk && phone) { onSave({ name, username, password, phone }); onClose(); } }}
           disabled={!name || !username || !passwordOk || !phone}
-          className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm disabled:opacity-40 hover:bg-primary/90 transition-colors"
+          className="flex-1 bg-primary text-primary-foreground py-2.5 rounded-xl text-sm disabled:opacity-40 hover:bg-primary/90 transition-colors"
           style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
         >
           Хадгалах
@@ -180,7 +180,7 @@ function CourierModal({ initial, onSave, onClose }: {
         <button
           onClick={() => { if (name && username && passwordOk && phone) { onSave({ name, username, password, phone, vehicle }); onClose(); } }}
           disabled={!name || !username || !passwordOk || !phone}
-          className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm disabled:opacity-40 hover:bg-primary/90 transition-colors"
+          className="flex-1 bg-primary text-primary-foreground py-2.5 rounded-xl text-sm disabled:opacity-40 hover:bg-primary/90 transition-colors"
           style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
         >
           Хадгалах
@@ -214,7 +214,7 @@ function ConfirmReset({ name, onConfirm, onClose }: { name: string; onConfirm: (
       <p className="text-xs text-muted-foreground">Нууц үгээ мартсан хүн нэвтрэх хуудасны «Мартсан уу?» товчоор өөрөө сэргээж чадна.</p>
       <div className="flex gap-2 pt-2">
         <button onClick={onClose} className="flex-1 border border-border py-2.5 rounded-xl text-sm">Болих</button>
-        <button onClick={() => { onConfirm(); onClose(); }} className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm hover:bg-primary/90 transition-colors">Цэвэрлэх</button>
+        <button onClick={() => { onConfirm(); onClose(); }} className="flex-1 bg-primary text-primary-foreground py-2.5 rounded-xl text-sm hover:bg-primary/90 transition-colors">Цэвэрлэх</button>
       </div>
     </Modal>
   );
@@ -306,7 +306,7 @@ function PartnerModal({ initial, onSave, onClose }: {
         <button
           onClick={() => { if (name && address) { onSave({ name, category, emoji, address, detail, area, image: image || undefined }); onClose(); } }}
           disabled={!name || !address || uploading}
-          className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm disabled:opacity-40 hover:bg-primary/90 transition-colors"
+          className="flex-1 bg-primary text-primary-foreground py-2.5 rounded-xl text-sm disabled:opacity-40 hover:bg-primary/90 transition-colors"
           style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
         >
           Хадгалах
@@ -378,7 +378,7 @@ function PartnerAccess({
           <button
             onClick={save}
             disabled={saving || phone.trim().length < 8 || passTooShort}
-            className="w-full bg-primary text-white py-2 rounded-lg text-xs disabled:opacity-40 hover:bg-primary/90 transition-colors"
+            className="w-full bg-primary text-primary-foreground py-2 rounded-lg text-xs disabled:opacity-40 hover:bg-primary/90 transition-colors"
           >
             {done ? "Хадгалагдлаа ✓" : "Хадгалах"}
           </button>
@@ -497,7 +497,7 @@ export function SuperadminApp({
             <div className="flex justify-between items-center">
               <p className="text-xs text-muted-foreground">{operatorAccounts.length} оператор</p>
               <button onClick={() => setModal({ type: "add-operator" })}
-                className="flex items-center gap-1.5 bg-primary text-white px-3 py-1.5 rounded-xl text-sm hover:bg-primary/90 transition-colors">
+                className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-xl text-sm hover:bg-primary/90 transition-colors">
                 <Plus className="w-3.5 h-3.5" /> Нэмэх
               </button>
             </div>
@@ -553,7 +553,7 @@ export function SuperadminApp({
             <div className="flex justify-between items-center">
               <p className="text-xs text-muted-foreground">{courierAccounts.length} хүргэгч</p>
               <button onClick={() => setModal({ type: "add-courier" })}
-                className="flex items-center gap-1.5 bg-primary text-white px-3 py-1.5 rounded-xl text-sm hover:bg-primary/90 transition-colors">
+                className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-xl text-sm hover:bg-primary/90 transition-colors">
                 <Plus className="w-3.5 h-3.5" /> Нэмэх
               </button>
             </div>
@@ -731,7 +731,7 @@ export function SuperadminApp({
                 </span>
               </p>
               <button onClick={() => setModal({ type: "add-partner" })}
-                className="flex items-center gap-1.5 bg-primary text-white px-3 py-1.5 rounded-xl text-sm hover:bg-primary/90 transition-colors">
+                className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-xl text-sm hover:bg-primary/90 transition-colors">
                 <Plus className="w-3.5 h-3.5" /> Нэмэх
               </button>
             </div>
@@ -759,7 +759,7 @@ export function SuperadminApp({
                   <button
                     key={c.key}
                     onClick={() => setPartnerCat(c.key)}
-                    className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all ${partnerCat === c.key ? "bg-primary text-white border-primary" : "bg-card border-border text-muted-foreground hover:text-foreground hover:border-primary/40"}`}
+                    className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all ${partnerCat === c.key ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground hover:text-foreground hover:border-primary/40"}`}
                   >
                     <span>{c.emoji}</span> {c.key}
                   </button>
@@ -914,7 +914,7 @@ export function SuperadminApp({
               />
               <button
                 onClick={async () => { await onUpdateBankInfo(bankDraft); setBankSaved(true); setTimeout(() => setBankSaved(false), 2000); }}
-                className="w-full bg-primary text-white py-2.5 rounded-xl text-sm hover:bg-primary/90 transition-colors"
+                className="w-full bg-primary text-primary-foreground py-2.5 rounded-xl text-sm hover:bg-primary/90 transition-colors"
                 style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
               >
                 {bankSaved ? "✓ Хадгалагдлаа" : "Хадгалах"}

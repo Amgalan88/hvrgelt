@@ -3,7 +3,7 @@ export type SceneKind = "pickup" | "price" | "payment" | "search" | "dropoff";
 const SKIN = "#f3c6a0";
 const BOX = "#c98a52";
 const TAPE = "#a9703f";
-const DARK = "#16181d";
+const DARK = "#17291f";
 
 /** Хайрцаг: зүүн дээд булангаас */
 function Parcel({ x, y, s = 24 }: { x: number; y: number; s?: number }) {
@@ -73,7 +73,7 @@ function Pin() {
     <g>
       <ellipse cx="0" cy="0" rx="13" ry="3.5" fill="currentColor" fillOpacity=".15" />
       <g className="hv-bob">
-        <path d="M0-3C-13-20-19-29-19-39a19 19 0 0 1 38 0c0 10-6 19-19 36z" fill="var(--primary)" />
+        <path d="M0-3C-13-20-19-29-19-39a19 19 0 0 1 38 0c0 10-6 19-19 36z" fill="var(--logo)" />
         <circle cx="0" cy="-39" r="7.5" fill="#fff" />
       </g>
     </g>

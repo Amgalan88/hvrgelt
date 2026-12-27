@@ -11,7 +11,7 @@ function iconHtml(kind: MarkerKind): string {
     return `<span style="display:block;width:18px;height:18px;border-radius:50%;background:#12a150;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)"></span>`;
   }
   if (kind === "to") {
-    return `<svg width="30" height="38" viewBox="0 0 30 38" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))"><path d="M15 1C7.3 1 1.5 6.8 1.5 14.2 1.5 24 15 37 15 37s13.5-13 13.5-22.8C28.5 6.8 22.7 1 15 1z" style="fill:var(--primary)" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>`;
+    return `<svg width="30" height="38" viewBox="0 0 30 38" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))"><path d="M15 1C7.3 1 1.5 6.8 1.5 14.2 1.5 24 15 37 15 37s13.5-13 13.5-22.8C28.5 6.8 22.7 1 15 1z" style="fill:var(--logo)" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>`;
   }
   return `<span class="hv-courier"><span>🛵</span></span>`;
 }

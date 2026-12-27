@@ -67,7 +67,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
               <p className="flex-1 text-sm leading-snug py-1.5">{entry.message}</p>
               <button
                 onClick={undo}
-                className="shrink-0 flex items-center gap-1.5 text-sm font-bold text-[var(--brand)] px-3 py-2 rounded-xl hover:bg-background/10 transition-colors"
+                className="shrink-0 flex items-center gap-1.5 text-sm font-bold text-background underline underline-offset-4 px-3 py-2 rounded-xl hover:bg-background/10 transition-colors"
               >
                 <RotateCcw className="w-4 h-4" /> Буцаах
               </button>
@@ -80,7 +80,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
               </button>
               {/* Үлдсэн хугацааны зураас */}
               <motion.span
-                className="absolute left-4 right-4 bottom-1 h-0.5 rounded-full bg-[var(--brand)] origin-left"
+                className="absolute left-4 right-4 bottom-1 h-0.5 rounded-full bg-background/60 origin-left"
                 initial={{ scaleX: 1 }}
                 animate={{ scaleX: 0 }}
                 transition={{ duration: UNDO_MS / 1000, ease: "linear" }}
