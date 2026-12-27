@@ -14,7 +14,13 @@ export type MarkerKind = "from" | "to" | "courier";
 export interface MapMarker {
   pos: LatLng;
   kind: MarkerKind;
+  /** Нэртэй тэмдэг (операторын газрын зураг) */
+  label?: string;
+  tone?: MarkerTone;
 }
+
+/** on — сул, busy — хүргэлттэй, off — амарч байгаа эсвэл хуучин байршил */
+export type MarkerTone = "on" | "busy" | "off";
 
 export interface MapViewProps {
   markers?: MapMarker[];
@@ -28,6 +34,8 @@ export interface MapViewProps {
   onCenterChange?: (c: LatLng) => void;
   /** Бүх тэмдэг харагдахаар томруулна */
   fit?: boolean;
+  /** Өгвөл зөвхөн энэ утга өөрчлөгдөхөд дахин багтаана — тэмдэг хөдлөх бүрт биш */
+  fitKey?: string;
   /**
    * Бүтэн дэлгэцийн газрын зураг, баруун талыг нь самбар (px) далдална:
    * тэмдгүүдийг үлдсэн хэсэгт багтааж, товчнуудыг зүүн тийш шилжүүлнэ.
@@ -73,6 +81,24 @@ export function markerSvg(kind: MarkerKind, color = brandColor()): { svg: string
     anchor: [20, 20],
   };
 }
+
+const escapeXml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Нэртэй шошго, доор нь байршлыг заасан сум. Нэрийг хэрэглэгч бичдэг тул escape хийнэ */
+export function labelSvg(label: string, tone: MarkerTone = "on"): { svg: string; size: [number, number]; anchor: [number, number] } {
+  const chars = [...label];
+  const text = chars.length > 16 ? `${chars.slice(0, 15).join("")}…` : label;
+  const w = Math.round([...text].length * 8.2 + 26);
+  const fill = tone === "on" ? "#0f8a44" : tone === "busy" ? "#d1440c" : "#6b7280";
+  return {
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="38" viewBox="0 0 ${w} 38"><path d="M${w / 2 - 6} 28h12l-6 9z" fill="${fill}"/><rect x="1" y="1" width="${w - 2}" height="28" rx="14" fill="${fill}" stroke="#fff" stroke-width="2"/><text x="${w / 2}" y="20" text-anchor="middle" font-family="Onest,system-ui,sans-serif" font-size="13" font-weight="600" fill="#fff">${escapeXml(text)}</text></svg>`,
+    size: [w, 38],
+    anchor: [w / 2, 37],
+  };
+}
+
+export const markerKeyOf = (markers: MapMarker[]) =>
+  markers.map((mk) => `${mk.kind}:${mk.label ?? ""}:${mk.tone ?? ""}:${mk.pos.lat.toFixed(5)},${mk.pos.lng.toFixed(5)}`).join("|");
 
 /** Маршрут байхгүй үед "хаанаас → хаашаа" шулуун шугам */
 export function routeLine(markers: MapMarker[], route?: LatLng[] | null): { path: LatLng[]; straight: boolean } | null {

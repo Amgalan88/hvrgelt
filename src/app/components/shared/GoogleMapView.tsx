@@ -1,13 +1,13 @@
 /// <reference types="google.maps" />
 import { useEffect, useRef, useState } from "react";
 import { DARKHAN_CENTER } from "../../lib/geo";
-import { markerSvg, brandColor, routeLine, type MapViewProps, type MarkerKind } from "./MapView";
+import { markerSvg, labelSvg, markerKeyOf, brandColor, routeLine, type MapMarker, type MapViewProps } from "./MapView";
 import { loadGoogleMaps, onGoogleFail } from "../../lib/googleMaps";
 
 const svgUrl = (svg: string) => `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 
-function markerIcon(kind: MarkerKind): google.maps.Icon {
-  const m = markerSvg(kind);
+function markerIcon(mk: MapMarker): google.maps.Icon {
+  const m = mk.label ? labelSvg(mk.label, mk.tone) : markerSvg(mk.kind);
   return {
     url: svgUrl(m.svg),
     scaledSize: new google.maps.Size(m.size[0], m.size[1]),
@@ -33,7 +33,7 @@ interface Props extends MapViewProps {
 }
 
 /** Google Maps дээрх газрын зураг. MapView-ээс VITE_GOOGLE_MAPS_API_KEY байвал сонгогдоно. */
-export default function GoogleMapView({ markers = [], route, center, zoom = 15, pick, onCenterChange, fit = false, panelRight = 0, satellite = false, className = "", onFail }: Props) {
+export default function GoogleMapView({ markers = [], route, center, zoom = 15, pick, onCenterChange, fit = false, fitKey, panelRight = 0, satellite = false, className = "", onFail }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
   const pins = useRef<google.maps.Marker[]>([]);
@@ -102,7 +102,10 @@ export default function GoogleMapView({ markers = [], route, center, zoom = 15, 
   }, [centerKey, ready]);
 
   // Тэмдгүүд
-  const markerKey = markers.map((mk) => `${mk.kind}:${mk.pos.lat.toFixed(5)},${mk.pos.lng.toFixed(5)}`).join("|");
+  const markerKey = markerKeyOf(markers);
+  // fitKey өгсөн бол ижил утган дээр дахин багтаахгүй; төв сонгосон үед (center) багтаалт хийхгүй
+  const wantFit = center && fitKey !== undefined ? "center" : fitKey;
+  const lastFit = useRef<string | undefined>(undefined);
   const routeKey = route ? `${route.length}:${route[0]?.lat},${route[route.length - 1]?.lng}` : "";
   useEffect(() => {
     const m = map.current;
@@ -125,19 +128,21 @@ export default function GoogleMapView({ markers = [], route, center, zoom = 15, 
     }
     pins.current.forEach((p) => p.setMap(null));
     pins.current = markers.map(
-      (mk) => new google.maps.Marker({ map: m, position: mk.pos, icon: markerIcon(mk.kind), clickable: false, zIndex: mk.kind === "courier" ? 3 : 1 }),
+      (mk) => new google.maps.Marker({ map: m, position: mk.pos, icon: markerIcon(mk), clickable: false, zIndex: mk.kind === "courier" ? 3 : 1 }),
     );
-    if (fit && markers.length > 1) {
+    const refit = fit && (wantFit === undefined || (wantFit !== "center" && wantFit !== lastFit.current));
+    lastFit.current = wantFit;
+    if (refit && markers.length > 1) {
       const b = new google.maps.LatLngBounds();
       markers.forEach((mk) => b.extend(mk.pos));
       if (line && !line.straight) line.path.forEach((p) => b.extend(p));
       m.fitBounds(b, { top: 50, bottom: 50, left: 50, right: 50 + panelRight });
-    } else if (fit && markers.length === 1) {
+    } else if (refit && markers.length === 1) {
       m.setCenter(markers[0].pos);
       m.setZoom(16);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [markerKey, routeKey, fit, ready]);
+  }, [markerKey, routeKey, fit, wantFit, ready]);
 
   const position = className.split(" ").some((c) => c === "absolute" || c === "fixed") ? "" : "relative";
   const pickSvg = pick ? markerSvg(pick) : null;

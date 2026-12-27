@@ -3,7 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { DARKHAN_CENTER, type LatLng } from "../../lib/geo";
 
-import { routeLine, type MapViewProps, type MarkerKind } from "./MapView";
+import { labelSvg, markerKeyOf, routeLine, type MapMarker, type MapViewProps, type MarkerKind } from "./MapView";
 
 /** Апп доторх маршрутын дүрстэй ижил: ногоон цэг → улбар шар тэмдэг, хүргэгч */
 function iconHtml(kind: MarkerKind): string {
@@ -19,12 +19,16 @@ function iconHtml(kind: MarkerKind): string {
 const ICON_SIZE: Record<MarkerKind, [number, number]> = { from: [18, 18], to: [30, 38], courier: [40, 40] };
 const ICON_ANCHOR: Record<MarkerKind, [number, number]> = { from: [9, 9], to: [15, 37], courier: [20, 20] };
 
-function makeIcon(kind: MarkerKind) {
+function makeIcon({ kind, label, tone }: MapMarker) {
+  if (label) {
+    const l = labelSvg(label, tone);
+    return L.divIcon({ html: l.svg, className: "hv-marker", iconSize: l.size, iconAnchor: l.anchor });
+  }
   return L.divIcon({ html: iconHtml(kind), className: "hv-marker", iconSize: ICON_SIZE[kind], iconAnchor: ICON_ANCHOR[kind] });
 }
 
 /** OpenStreetMap дээрх газрын зураг — үнэгүй, түлхүүргүй (Google тохируулаагүй үед) */
-export default function LeafletMapView({ markers = [], route, center, zoom = 15, pick, onCenterChange, fit = false, panelRight = 0, satellite = false, className = "" }: MapViewProps) {
+export default function LeafletMapView({ markers = [], route, center, zoom = 15, pick, onCenterChange, fit = false, fitKey, panelRight = 0, satellite = false, className = "" }: MapViewProps) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -84,7 +88,10 @@ export default function LeafletMapView({ markers = [], route, center, zoom = 15,
   }, [centerKey]);
 
   // Тэмдгүүд
-  const markerKey = markers.map((mk) => `${mk.kind}:${mk.pos.lat.toFixed(5)},${mk.pos.lng.toFixed(5)}`).join("|");
+  const markerKey = markerKeyOf(markers);
+  // fitKey өгсөн бол ижил утган дээр дахин багтаахгүй; төв сонгосон үед (center) багтаалт хийхгүй
+  const wantFit = center && fitKey !== undefined ? "center" : fitKey;
+  const lastFit = useRef<string | undefined>(undefined);
   const routeKey = route ? `${route.length}:${route[0]?.lat},${route[route.length - 1]?.lng}` : "";
   useEffect(() => {
     const m = map.current;
@@ -98,15 +105,17 @@ export default function LeafletMapView({ markers = [], route, center, zoom = 15,
       if (!line.straight) L.polyline(pts, { className: "hv-route-casing", interactive: false }).addTo(g);
       L.polyline(pts, { className: line.straight ? "hv-route hv-route-straight" : "hv-route", interactive: false }).addTo(g);
     }
-    markers.forEach((mk) => L.marker([mk.pos.lat, mk.pos.lng], { icon: makeIcon(mk.kind), keyboard: false }).addTo(g));
-    if (fit && markers.length > 1) {
+    markers.forEach((mk) => L.marker([mk.pos.lat, mk.pos.lng], { icon: makeIcon(mk), keyboard: false }).addTo(g));
+    const refit = fit && (wantFit === undefined || (wantFit !== "center" && wantFit !== lastFit.current));
+    lastFit.current = wantFit;
+    if (refit && markers.length > 1) {
       const pts = [...markers.map((mk) => mk.pos), ...(line && !line.straight ? line.path : [])];
       m.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lng] as [number, number])), { paddingTopLeft: [36, 36], paddingBottomRight: [36 + panelRight, 36], maxZoom: 16 });
-    } else if (fit && markers.length === 1) {
+    } else if (refit && markers.length === 1) {
       m.setView([markers[0].pos.lat, markers[0].pos.lng], 16);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [markerKey, routeKey, fit]);
+  }, [markerKey, routeKey, fit, wantFit]);
 
   // Гаднаас absolute/fixed өгөөгүй бол relative — хоёулаа зэрэг байвал өндөр нь 0 болдог
   const position = className.split(" ").some((c) => c === "absolute" || c === "fixed") ? "" : "relative";
