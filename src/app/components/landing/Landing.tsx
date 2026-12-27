@@ -242,16 +242,13 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: "easeOut" }}
             >
-              <div className="flex items-center gap-4">
-                <img
-                  src="/logo-full.png"
-                  alt="Дархан хүргэлт — Хурдан. Найдвартай. Дархандаа. 9937 · 8837 · 9637-1961, «Морьтой Бэрс» ХХК"
-                  width={112}
-                  height={112}
-                  className="w-16 h-16 md:w-20 md:h-20 rounded-full shadow-lg shrink-0"
-                />
-                <p className="text-sm text-white/90">Дархан хотын 65 жилийн ойд зориулав</p>
-              </div>
+              <img
+                src="/logo-full.png"
+                alt="Дархан хүргэлт — Хурдан. Найдвартай. Дархандаа. 9937 · 8837 · 9637-1961, «Морьтой Бэрс» ХХК"
+                width={112}
+                height={112}
+                className="w-16 h-16 md:w-20 md:h-20 rounded-full shadow-lg shrink-0"
+              />
               <h1 className="text-white" style={{ fontWeight: 700, fontSize: "clamp(2.5rem, 5.6vw, 4rem)", lineHeight: 1.02, letterSpacing: "-0.035em" }}>
                 Хурдан.<br />Найдвартай.<br />
                 <span style={{ color: "var(--brand)" }}>Дархандаа.</span>
