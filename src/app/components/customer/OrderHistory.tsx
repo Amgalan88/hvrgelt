@@ -1,37 +1,17 @@
-import { OrderScene } from "../shared/OrderScene";
 import { useState } from "react";
-import { ChevronRight, RotateCcw, Plus } from "lucide-react";
-import type { Order, OrderStatus } from "../shared/types";
-import { serviceById } from "./services";
-import { serviceIcon } from "./serviceIcons";
+import { RotateCcw } from "lucide-react";
+import type { Order } from "../shared/types";
+import { Segment } from "../shared/Bars";
+import { FlowIcon } from "../shared/FlowIcon";
+import { SectionTitle } from "../shared/Menu";
+import { OrderCard, mainBtn, quietBtn, softBtn, titleCls } from "../shared/OrderCard";
+import { OrderListRow, RowAction } from "../shared/OrderListRow";
+import { OrderScene } from "../shared/OrderScene";
+import { StatusChip, turnOf } from "../shared/orderStatus";
 import { useUndo } from "../shared/Undo";
-
-/** Төлөв бүрийн шошго — хэрэглэгчийн хэлээр, өнгөөр ялгана */
-const STATUS_PILL: Record<OrderStatus, { label: string; cls: string }> = {
-  шинэ: { label: "Үнэ тогтоож байна", cls: "bg-amber-500/12 text-amber-700 dark:text-amber-300" },
-  "үнэ батлах": { label: "Таны ээлж · үнэ", cls: "bg-primary text-primary-foreground" },
-  "төлбөр хүлээж байна": { label: "Таны ээлж · төлбөр", cls: "bg-primary text-primary-foreground" },
-  "жолооч хайж байна": { label: "Хүргэгч хайж байна", cls: "bg-sky-500/12 text-sky-700 dark:text-sky-300" },
-  томилогдсон: { label: "Хүргэгч явж байна", cls: "bg-sky-500/12 text-sky-700 dark:text-sky-300" },
-  авсан: { label: "Замдаа", cls: "bg-sky-500/12 text-sky-700 dark:text-sky-300" },
-  хүргэгдсэн: { label: "Хүргэгдсэн", cls: "bg-green-500/12 text-green-700 dark:text-green-300" },
-  цуцлагдсан: { label: "Цуцлагдсан", cls: "bg-secondary text-muted-foreground" },
-};
+import { groupByDay } from "../../lib/days";
 
 const isActive = (o: Order) => !["хүргэгдсэн", "цуцлагдсан"].includes(o.status);
-
-/** "Өнөөдөр", "Өчигдөр", "10-р сарын 12" */
-function dayLabel(iso?: string): string {
-  if (!iso) return "Өмнө";
-  const d = new Date(iso);
-  const today = new Date();
-  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((start(today) - start(d)) / 86400000);
-  if (diff === 0) return "Өнөөдөр";
-  if (diff === 1) return "Өчигдөр";
-  const md = `${d.getMonth() + 1}-р сарын ${d.getDate()}`;
-  return d.getFullYear() === today.getFullYear() ? md : `${d.getFullYear()} оны ${md}`;
-}
 
 interface OrderHistoryProps {
   orders: Order[];
@@ -44,7 +24,7 @@ interface OrderHistoryProps {
 
 export function OrderHistory({ orders, userId, onTrack, onRepeat, onNew }: OrderHistoryProps) {
   const { offerUndo } = useUndo();
-  // Нуусан захиалга зөвхөн энэ төхөөрөмжийн жагсаалтаас алга болно — DB-ээс устахгүй
+  // Нуусан захиалга зөвхөн энэ төхөөрөмжийн жагсаалтаас алга болно, DB-ээс устахгүй
   const HIDDEN_KEY = "hvrgelt_hidden_orders_" + userId;
   const [hidden, setHidden] = useState<Set<string>>(() => {
     try {
@@ -62,8 +42,10 @@ export function OrderHistory({ orders, userId, onTrack, onRepeat, onNew }: Order
   const mine = orders.filter((o) => o.customerId === userId && !hidden.has(o.id));
   const active = mine.filter(isActive);
   const past = mine.filter((o) => !isActive(o));
-  const [seg, setSeg] = useState<"active" | "past">(() => (active.length > 0 ? "active" : "past"));
+  const [seg, setSeg] = useState<"active" | "past">(() => (active.length > 0 || past.length === 0 ? "active" : "past"));
   const list = seg === "active" ? active : past;
+  // Таны хийх ажилтай эхний захиалга
+  const nextId = active.find((o) => turnOf(o.status, "customer").tone === "action")?.id;
 
   function clearPast() {
     const prev = hidden;
@@ -73,102 +55,46 @@ export function OrderHistory({ orders, userId, onTrack, onRepeat, onNew }: Order
     offerUndo(`${past.length} захиалга жагсаалтаас нуугдлаа`, () => saveHidden(prev));
   }
 
-  // Өдрөөр бүлэглэнэ (шинэ нь эхэнд)
-  const groups: { day: string; items: Order[] }[] = [];
-  for (const o of list) {
-    const day = dayLabel(o.insertedAt);
-    const g = groups.find((x) => x.day === day);
-    if (g) g.items.push(o);
-    else groups.push({ day, items: [o] });
-  }
-
   return (
-    <div className="space-y-4">
-      {/* Сегмент */}
-      <div className="grid grid-cols-2 gap-1 p-1 bg-secondary rounded-2xl" role="tablist">
-        {([
-          { key: "active", label: "Идэвхтэй", n: active.length },
-          { key: "past", label: "Дууссан", n: past.length },
-        ] as const).map((t) => (
-          <button
-            key={t.key}
-            role="tab"
-            aria-selected={seg === t.key}
-            onClick={() => setSeg(t.key)}
-            className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-              seg === t.key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-            }`}
-          >
-            {t.label}
-            {t.n > 0 && (
-              <span className={`min-w-5 h-5 px-1.5 rounded-full text-xs flex items-center justify-center tabular ${seg === t.key && t.key === "active" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground"}`}>
-                {t.n}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+    <div className="space-y-3">
+      <Segment
+        label="Захиалга"
+        value={seg}
+        onChange={setSeg}
+        items={[{ key: "active", label: "Идэвхтэй", badge: active.length }, { key: "past", label: "Дууссан", badge: past.length }]}
+      />
 
       {list.length === 0 ? (
-        <div className="flex flex-col items-center text-center py-8 px-2">
-          <OrderScene kind="dropoff" className="w-full max-w-xs" />
-          <p className="text-lg font-bold mt-4">{seg === "active" ? "Идэвхтэй захиалга алга" : "Дууссан захиалга алга"}</p>
-          <p className="text-sm text-muted-foreground mt-1 max-w-xs">Хүргэлтээ захиалахад энд харагдана.</p>
-          <button type="button" onClick={onNew} className="mt-5 w-full max-w-xs min-h-14 inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground font-bold px-5 rounded-2xl text-base">
-            <Plus className="w-5 h-5" /> Захиалга өгөх
-          </button>
+        <div className="space-y-[9px]">
+          <OrderScene kind="dropoff" />
+          <h2 className={titleCls}>{seg === "active" ? "Идэвхтэй захиалга алга" : "Дууссан захиалга алга"}</h2>
+          <p className="text-[14px] leading-[20px] text-muted-foreground">Хаягаа бичээд, ачаагаа сонгоход хүргэгч ирж авна.</p>
+          <button type="button" onClick={onNew} className={`${mainBtn} hv-next`}>Захиалга өгөх <FlowIcon name="arrow" /></button>
         </div>
       ) : (
         <>
-          {groups.map((g) => (
-            <section key={g.day} className="space-y-2">
-              <p className="text-sm font-semibold text-muted-foreground px-1">{g.day}</p>
-              <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
+          {groupByDay(list).map((g) => (
+            <section key={g.day} className="space-y-1.5">
+              <SectionTitle>{g.day}</SectionTitle>
+              <OrderCard>
                 {g.items.map((o) => {
-                  const Icon = serviceIcon(o.serviceId);
-                  const pill = STATUS_PILL[o.status] ?? STATUS_PILL["шинэ"];
-                  const sv = serviceById(o.serviceId);
+                  const turn = turnOf(o.status, "customer");
+                  const mineToDo = turn.tone === "action";
                   return (
-                    <div key={o.id} className="flex items-stretch">
-                      <button onClick={() => onTrack(o.id)} className="flex-1 min-w-0 flex items-center gap-3 px-3.5 py-3 text-left active:bg-secondary/60 transition-colors">
-                        <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${isActive(o) ? "bg-primary/12 text-primary" : "bg-secondary text-muted-foreground"}`}>
-                          <Icon className="w-5 h-5" />
-                        </span>
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-[15px] font-semibold truncate">{o.toDetail || o.toAddress}</span>
-                          <span className="block text-xs text-muted-foreground truncate mt-0.5">
-                            {o.fromDetail || o.fromAddress}{sv ? ` · ${sv.label}` : ""}
-                          </span>
-                          <span className={`inline-block mt-1.5 text-xs font-bold px-2 py-0.5 rounded-full ${pill.cls}`}>{pill.label}</span>
-                        </span>
-                        <span className="shrink-0 text-right">
-                          {o.price > 0 && <span className="block font-bold tabular">₮{o.price.toLocaleString()}</span>}
-                          <span className="block text-xs text-muted-foreground tabular">{o.createdAt}</span>
-                        </span>
-                        <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
-                      </button>
-                      {o.status === "хүргэгдсэн" && (
-                        <button
-                          onClick={() => onRepeat(o)}
-                          aria-label="Дахин захиалах"
-                          title="Дахин захиалах"
-                          className="w-14 shrink-0 border-l border-border flex flex-col items-center justify-center gap-0.5 text-primary active:bg-primary/10"
-                        >
-                          <RotateCcw className="w-4 h-4" />
-                          <span className="text-xs font-semibold">Дахин</span>
-                        </button>
-                      )}
-                    </div>
+                    <OrderListRow
+                      key={o.id}
+                      order={o}
+                      onOpen={() => onTrack(o.id)}
+                      chip={<StatusChip tone={turn.tone}>{mineToDo ? "Таны ээлж" : turn.label}</StatusChip>}
+                      action={mineToDo ? <RowAction onClick={() => onTrack(o.id)} next={o.id === nextId}>{turn.label}</RowAction>
+                        : !isActive(o) && <button type="button" onClick={() => onRepeat(o)} className={softBtn}><RotateCcw className="w-3.5 h-3.5" /> Дахин захиалах</button>}
+                    />
                   );
                 })}
-              </div>
+              </OrderCard>
             </section>
           ))}
-          {seg === "past" && past.length > 0 && (
-            <button onClick={clearPast} className="w-full text-sm text-muted-foreground py-2">
-              Жагсаалтыг цэвэрлэх
-            </button>
-          )}
+          {seg === "past" && <button type="button" onClick={clearPast} className={quietBtn}>Жагсаалтыг цэвэрлэх</button>}
         </>
       )}
     </div>

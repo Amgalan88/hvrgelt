@@ -92,9 +92,11 @@ export function labelSvg(label: string, tone: MarkerTone = "on"): { svg: string;
   const chars = [...label];
   const text = chars.length > 16 ? `${chars.slice(0, 15).join("")}…` : label;
   const w = Math.round([...text].length * 8.2 + 26);
-  const fill = tone === "on" ? "#0f8a44" : tone === "busy" ? "#d1440c" : "#6b7280";
+  // Сул нь цайвар ногоон, хүргэлттэй нь бараан ногоон, хуучирсан байршил саарал
+  const fill = tone === "on" ? "#ddfc8e" : tone === "busy" ? "#205740" : "#6b7280";
+  const ink = tone === "on" ? "#173f2f" : "#fff";
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="38" viewBox="0 0 ${w} 38"><path d="M${w / 2 - 6} 28h12l-6 9z" fill="${fill}"/><rect x="1" y="1" width="${w - 2}" height="28" rx="14" fill="${fill}" stroke="#fff" stroke-width="2"/><text x="${w / 2}" y="20" text-anchor="middle" font-family="Onest,system-ui,sans-serif" font-size="13" font-weight="600" fill="#fff">${escapeXml(text)}</text></svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="38" viewBox="0 0 ${w} 38"><path d="M${w / 2 - 6} 28h12l-6 9z" fill="${fill}"/><rect x="1" y="1" width="${w - 2}" height="28" rx="14" fill="${fill}" stroke="${tone === "on" ? "#205740" : "#fff"}" stroke-width="2"/><text x="${w / 2}" y="20" text-anchor="middle" font-family="Onest,system-ui,sans-serif" font-size="13" font-weight="600" fill="${ink}">${escapeXml(text)}</text></svg>`,
     size: [w, 38],
     anchor: [w / 2, 37],
   };

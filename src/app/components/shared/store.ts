@@ -685,13 +685,13 @@ export function useStore() {
 
   const updateBankInfo = useCallback(
     async (value: string) => {
-      await supabase.from("settings").upsert({ key: "bank_info", value });
+      const { error } = await supabase.from("settings").upsert({ key: "bank_info", value });
+      if (error) throw error;
       setBankInfo(value);
     },
     [],
   );
 
-  /** Шууд үнийн тариф (супер админ) */
   /** Супер админ: захиалга авч эхлэх / түр зогсоох */
   const setOrdersOpen = useCallback(async (open: boolean) => {
     const { error } = await supabase.from("settings").upsert({ key: "orders_open", value: open ? "1" : "0" });
@@ -699,6 +699,7 @@ export function useStore() {
     setOrdersOpenState(open);
   }, []);
 
+  /** Шууд үнийн тариф (супер админ) */
   const updateTariff = useCallback(async (t: Tariff) => {
     const { error } = await supabase.from("settings").upsert({ key: TARIFF_SETTINGS_KEY, value: JSON.stringify(t) });
     if (error) throw error;
@@ -842,7 +843,8 @@ export function useStore() {
 
   const setFeedbackHandled = useCallback(
     async (id: string, handled: boolean) => {
-      await supabase.from("feedback").update({ handled }).eq("id", id);
+      const { error } = await supabase.from("feedback").update({ handled }).eq("id", id);
+      if (error) throw error;
       await refreshFeedback();
     },
     [refreshFeedback],
@@ -890,7 +892,10 @@ export function useStore() {
       if (data.username !== undefined) patch.username = data.username;
       if (data.phone !== undefined) patch.phone = data.phone;
       if (data.active !== undefined) patch.active = data.active;
-      if (Object.keys(patch).length) await supabase.from("operators").update(patch).eq("id", id);
+      if (Object.keys(patch).length) {
+        const { error } = await supabase.from("operators").update(patch).eq("id", id);
+        if (error) throw error;
+      }
       if (data.password) {
         const r = await authAdminSet("operators", id, data.password);
         if (!r.ok) throw new Error(r.error ?? "Нууц үг тохируулж чадсангүй");
@@ -902,7 +907,8 @@ export function useStore() {
 
   const deleteOperator = useCallback(
     async (id: string) => {
-      await supabase.from("operators").delete().eq("id", id);
+      const { error } = await supabase.from("operators").delete().eq("id", id);
+      if (error) throw error;
       await refreshOperators();
     },
     [refreshOperators],
@@ -952,7 +958,10 @@ export function useStore() {
       if (data.totalDeliveries !== undefined) patch.total_deliveries = data.totalDeliveries;
       if (data.todayDeliveries !== undefined) patch.today_deliveries = data.todayDeliveries;
       if (data.active !== undefined) patch.active = data.active;
-      if (Object.keys(patch).length) await supabase.from("couriers").update(patch).eq("id", id);
+      if (Object.keys(patch).length) {
+        const { error } = await supabase.from("couriers").update(patch).eq("id", id);
+        if (error) throw error;
+      }
       if (data.password) {
         const r = await authAdminSet("couriers", id, data.password);
         if (!r.ok) throw new Error(r.error ?? "Нууц үг тохируулж чадсангүй");
@@ -964,7 +973,8 @@ export function useStore() {
 
   const deleteCourier = useCallback(
     async (id: string) => {
-      await supabase.from("couriers").delete().eq("id", id);
+      const { error } = await supabase.from("couriers").delete().eq("id", id);
+      if (error) throw error;
       await refreshCouriers();
     },
     [refreshCouriers],
@@ -999,10 +1009,11 @@ export function useStore() {
   /** Супер админ баримтыг шалгаад баталгаажуулна */
   const verifyCourier = useCallback(
     async (id: string, verified: boolean) => {
-      await supabase
+      const { error } = await supabase
         .from("couriers")
         .update({ verified, verified_at: verified ? new Date().toISOString().slice(0, 10) : null })
         .eq("id", id);
+      if (error) throw error;
       await refreshCouriers();
     },
     [refreshCouriers],
@@ -1034,10 +1045,11 @@ export function useStore() {
       if (data.name !== undefined) patch.name = data.name;
       if (data.price !== undefined) patch.price = data.price;
       if (data.unit !== undefined) patch.unit = data.unit;
-      if (data.imageUrl !== undefined) patch.image_url = data.imageUrl;
+      if ("imageUrl" in data) patch.image_url = data.imageUrl ?? null;
       if (data.inStock !== undefined) patch.in_stock = data.inStock;
       if (data.sort !== undefined) patch.sort = data.sort;
-      await supabase.from("partner_products").update(patch).eq("id", id);
+      const { error } = await supabase.from("partner_products").update(patch).eq("id", id);
+      if (error) throw error;
       await refreshProducts();
     },
     [refreshProducts],
@@ -1045,7 +1057,8 @@ export function useStore() {
 
   const deleteProduct = useCallback(
     async (id: string) => {
-      await supabase.from("partner_products").delete().eq("id", id);
+      const { error } = await supabase.from("partner_products").delete().eq("id", id);
+      if (error) throw error;
       await refreshProducts();
     },
     [refreshProducts],
@@ -1073,7 +1086,7 @@ export function useStore() {
   // ── Superadmin: partner CRUD ────────────────────────────────────────
   const addPartner = useCallback(
     async (data: Omit<Partner, "id">) => {
-      await supabase.from("partners").insert({
+      const { error } = await supabase.from("partners").insert({
         id: "p-" + newId(),
         name: data.name,
         category: data.category,
@@ -1081,9 +1094,11 @@ export function useStore() {
         address: data.address,
         detail: data.detail,
         area: data.area,
+        image: data.image ?? null,
         active: true,
         created_at: new Date().toISOString().slice(0, 10),
       });
+      if (error) throw error;
       await refreshPartners();
     },
     [refreshPartners],
@@ -1091,7 +1106,9 @@ export function useStore() {
 
   const updatePartner = useCallback(
     async (id: string, data: Partial<Omit<Partner, "id">>) => {
-      await supabase.from("partners").update(data).eq("id", id);
+      // Зургийг хассан бол null бичнэ (undefined утгыг Supabase алгасдаг)
+      const { error } = await supabase.from("partners").update("image" in data ? { ...data, image: data.image ?? null } : data).eq("id", id);
+      if (error) throw error;
       await refreshPartners();
     },
     [refreshPartners],
@@ -1109,7 +1126,8 @@ export function useStore() {
 
   const deletePartner = useCallback(
     async (id: string) => {
-      await supabase.from("partners").delete().eq("id", id);
+      const { error } = await supabase.from("partners").delete().eq("id", id);
+      if (error) throw error;
       await refreshPartners();
     },
     [refreshPartners],

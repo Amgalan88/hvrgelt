@@ -107,11 +107,9 @@ export function PatternLock({ title, subtitle, error, onComplete, onCancel }: Pa
   const activeDotR = dotR * 1.6;
 
   return (
-    <div className="flex flex-col items-center w-full px-6 py-4">
-      <h2 className="mb-1 text-center" style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "1.3rem" }}>
-        {title}
-      </h2>
-      {subtitle && <p className="text-sm text-muted-foreground mb-1 text-center">{subtitle}</p>}
+    <div className="flex flex-col items-center w-full py-2">
+      <h2 className="mb-1 text-center text-[17px] leading-[22px] font-bold">{title}</h2>
+      {subtitle && <p className="text-[13px] leading-[18px] text-muted-foreground mb-1 text-center">{subtitle}</p>}
 
       {/* Pattern count indicator */}
       <div className="flex gap-2 mb-4 h-5">
@@ -120,7 +118,7 @@ export function PatternLock({ title, subtitle, error, onComplete, onCancel }: Pa
         ))}
       </div>
 
-      {error && <p className="text-xs text-red-400 mb-3 text-center">{error}</p>}
+      {error && <p role="alert" className="text-[13px] leading-[18px] font-medium text-destructive mb-3 text-center">{error}</p>}
 
       {/* SVG pattern grid */}
       <div className="w-full max-w-xs select-none">
@@ -178,7 +176,7 @@ export function PatternLock({ title, subtitle, error, onComplete, onCancel }: Pa
         </svg>
       </div>
 
-      <p className="text-xs text-muted-foreground mt-2">Дор хаяж 4 цэг холбоно уу</p>
+      <p className="text-[12px] leading-[16px] text-muted-foreground mt-2">Дор хаяж 4 цэг холбоно уу</p>
 
       {onCancel && (
         <button onClick={onCancel} className="mt-4 text-sm text-muted-foreground hover:text-foreground transition-colors">

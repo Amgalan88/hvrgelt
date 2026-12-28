@@ -1,55 +1,43 @@
-import { HEADER_ICON_BTN } from "./RoleHeader";
 import { useEffect, useState } from "react";
-import { Bell, BellOff, BellRing } from "lucide-react";
+import { Bell } from "lucide-react";
 import { pushConfigured, pushSupported, notificationPermission, subscribeToPush, unsubscribeFromPush, isSubscribed, type PushRole } from "../../lib/push";
+import { Switch } from "./Field";
+import { MenuRow } from "./Menu";
 
-interface PushToggleProps {
-  role: PushRole;
-  userId: string;
-  className?: string;
-}
-
-// Header дээр байрлах компакт push мэдэгдлийн товч (operator/courier-д зориулав).
-// Хэрэглэгчийн Settings хуудсан дээрх бүрэн блокоос ялгаатай, зөвхөн icon.
-export function PushToggle({ role, userId, className }: PushToggleProps) {
+/** Мэдэгдэл асаах мөр. Тохируулаагүй (VAPID түлхүүргүй) бол юу ч харуулахгүй */
+export function PushRow({ role, userId, sub }: { role: PushRole; userId: string; sub: string }) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     isSubscribed().then(setOn);
   }, []);
 
-  if (!pushConfigured() || !pushSupported()) return null;
+  if (!pushConfigured()) return null;
+  const blocked = !pushSupported() ? "Энэ хөтөч мэдэгдэл дэмждэггүй." : notificationPermission() === "denied" ? "Хориглогдсон байна. Хөтчийн тохиргооноос энэ сайтад зөвшөөрнө үү." : "";
 
-  const denied = notificationPermission() === "denied";
-
-  async function handleClick() {
-    if (busy || denied) return;
+  async function toggle() {
+    if (busy) return;
     setBusy(true);
+    setError("");
     try {
-      if (on) {
-        await unsubscribeFromPush();
-        setOn(false);
-      } else {
-        await subscribeToPush(role, userId);
-        setOn(true);
-      }
-    } catch {
-      // Товч дээрээ л алдааг чимээгүй харуулна — header дотор дэлгэрэнгүй error UI-д зай багатай
+      if (on) await unsubscribeFromPush();
+      else await subscribeToPush(role, userId);
+      setOn(!on);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <button
-      onClick={handleClick}
-      disabled={busy || denied}
-      title={denied ? "Мэдэгдэл хориглогдсон — browser тохиргооноос зөвшөөрнө үү" : on ? "Push мэдэгдэл идэвхтэй" : "Push мэдэгдэл идэвхжүүлэх"}
-      aria-label="Push мэдэгдэл"
-      className={`${HEADER_ICON_BTN} ${className ?? ""}`}
-    >
-      {on ? <BellRing className="w-[18px] h-[18px] text-primary" /> : denied ? <BellOff className="w-[18px] h-[18px]" /> : <Bell className="w-[18px] h-[18px]" />}
-    </button>
+    <MenuRow
+      icon={Bell}
+      label="Мэдэгдэл"
+      sub={blocked || (error ? <span className="text-destructive">{error}</span> : sub)}
+      right={blocked ? <span /> : <Switch on={on} onChange={toggle} disabled={busy} label="Мэдэгдэл" />}
+    />
   );
 }

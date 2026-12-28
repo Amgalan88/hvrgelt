@@ -19,6 +19,11 @@ export interface QuickOrder {
   fromDetail: string;
   toAddress: string;
   toDetail: string;
+  /** Нэг удаа захиалсны дараа цэг, ачаа нь хамт хадгалагдаж, дараагийнх нь шууд шалгах алхмаас эхэлнэ */
+  fromPos?: { lat: number; lng: number };
+  toPos?: { lat: number; lng: number };
+  serviceId?: string;
+  weightKg?: number;
 }
 
 export type CustomerLoad = "ok" | "missing" | "error";

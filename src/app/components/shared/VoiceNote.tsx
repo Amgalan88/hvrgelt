@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { X, Volume2 } from "lucide-react";
-import { softBtn } from "./OrderCard";
+import { Square, X } from "lucide-react";
+import { FlowIcon } from "./FlowIcon";
+import { RowNumber, softBtn } from "./OrderCard";
 import { VOICE_MAX_SEC, blobToDataUrl, uploadVoice, voiceMimeType, voicePlayUrl, voiceRecordable } from "../../lib/voice";
 import { formatElapsed } from "./PayBar";
 
@@ -98,24 +99,28 @@ export function VoiceRecorder({
 
   const recording = phase === "recording";
   return (
-    <div className="py-2.5 last:pb-0">
-      <div className="flex items-center justify-between gap-2.5">
-        <p className="text-base">Дуут мессеж{!value && <span className="text-[13px] text-muted-foreground"> · Заавал биш</span>}</p>
+    <div className="px-3 py-1.5">
+      <div className="flex items-center gap-[9px]">
+        <RowNumber n={3} />
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="text-[13px] leading-[17px] font-bold">Дуут мессеж</p>
+          <p className={`text-[11px] leading-[14px] font-medium ${error ? "text-destructive" : "text-muted-foreground"}`} role="status">
+            {recording ? <>Бичиж байна <span className="tabular font-bold text-foreground">{formatElapsed(sec)}</span> / {formatElapsed(VOICE_MAX_SEC)}</> : error || (value ? "Хавсаргасан" : "Заавал биш")}
+          </p>
+        </div>
         <button type="button" onClick={recording ? stop : start} disabled={phase === "asking"} className={softBtn}>
+          {recording ? <Square className="w-4 h-4 fill-current" aria-hidden /> : <FlowIcon name="mic" />}
           {recording ? "Зогсоох" : value ? "Дахин бичих" : "Бичих"}
         </button>
       </div>
       {value && !recording && (
-        <div className="mt-1.5 flex items-center gap-1">
-          <audio controls preload="metadata" src={value.startsWith("data:") ? value : voicePlayUrl(value)} className="flex-1 min-w-0 h-11" aria-label="Бичсэн дуут мессеж" />
-          <button type="button" onClick={() => onChange(null)} aria-label="Дуут мессеж арилгах" className="shrink-0 w-11 h-11 flex items-center justify-center text-muted-foreground hover:text-destructive">
+        <div className="mt-1 flex items-center gap-1">
+          <audio controls preload="metadata" src={value.startsWith("data:") ? value : voicePlayUrl(value)} className="flex-1 min-w-0 h-10" aria-label="Бичсэн дуут мессеж" />
+          <button type="button" onClick={() => onChange(null)} aria-label="Дуут мессеж арилгах" className="shrink-0 w-11 h-11 -mr-2 flex items-center justify-center text-muted-foreground hover:text-destructive">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
-      <p className={`text-[13px] ${error ? "text-destructive" : "text-muted-foreground"} ${recording || error ? "mt-2" : ""}`} role="status">
-        {recording ? <>Бичиж байна <span className="tabular font-bold text-foreground">{formatElapsed(sec)}</span>. Дээд тал нь {VOICE_MAX_SEC} секунд.</> : error}
-      </p>
     </div>
   );
 }
@@ -124,8 +129,8 @@ export function VoiceRecorder({
 export function VoicePlayer({ url, label }: { url?: string | null; label: string }) {
   if (!url) return null;
   return (
-    <div className="rounded-xl bg-primary/10 px-3 py-2 space-y-1.5">
-      <p className="text-xs font-semibold text-primary flex items-center gap-1.5"><Volume2 className="w-4 h-4" /> {label}</p>
+    <div className="mt-2 rounded-[12px] bg-secondary text-primary px-2.5 py-2 space-y-1.5">
+      <p className="text-[12px] leading-[15px] font-semibold flex items-center gap-1.5"><FlowIcon name="mic" /> {label}</p>
       <audio controls preload="none" src={voicePlayUrl(url)} className="w-full h-10" aria-label={label} />
     </div>
   );

@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
-import { Camera, X, AlertTriangle, Zap, Loader2, HandHelping } from "lucide-react";
+import { Camera, AlertTriangle, Zap, Loader2, HandHelping } from "lucide-react";
+import { Switch } from "../shared/Field";
+import { MenuRow } from "../shared/Menu";
+import { OrderCard, softBtn } from "../shared/OrderCard";
+import { PhotoZoom } from "../shared/OrderFacts";
 import { storePhoto } from "../../lib/photo";
 
 export interface CargoInfo {
@@ -20,8 +24,8 @@ interface CargoDetailsProps {
 }
 
 /**
- * Ачааны нэмэлт мэдээлэл — нэг мөрөнд: зураг, хагарах, яаралтай.
- * Бүгд заавал биш, нэг товшилтоор асаана.
+ * Ачааны нэмэлт: гараас гарт, яаралтай, хэврэг, зураг.
+ * Бүгд заавал биш, унтраалгаар асаана.
  */
 export function CargoDetails({ value, onChange, prices }: CargoDetailsProps) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -42,64 +46,40 @@ export function CargoDetails({ value, onChange, prices }: CargoDetailsProps) {
     }
   }
 
-  const chip = (on: boolean, tone: "amber" | "red") =>
-    `flex-1 flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3 text-sm font-semibold transition-colors ${
-      on
-        ? tone === "amber"
-          ? "bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300"
-          : "bg-red-500/12 border-red-500/40 text-red-600 dark:text-red-300"
-        : "bg-card border-border text-muted-foreground"
-    }`;
+  const extras: { key: "handToHand" | "urgent" | "fragile"; label: string; sub: string; icon: typeof Zap }[] = [
+    { key: "handToHand", label: "Гараас гарт", sub: "Орж авч, оруулж өгнө", icon: HandHelping },
+    { key: "urgent", label: "Яаралтай", sub: "20 минутын дотор", icon: Zap },
+    { key: "fragile", label: "Хэврэг", sub: "Болгоомжтой зөөнө", icon: AlertTriangle },
+  ];
 
   return (
-    <div className="space-y-2">
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={(e) => pickPhoto(e.target.files?.[0])}
-      />
-      <div className="flex gap-2">
-        {/* Зураг — жижиг хавтан */}
-        {value.photoUrl ? (
-          <div className="relative w-[52px] h-[52px] shrink-0">
-            <img src={value.photoUrl} alt="Ачаа" className="w-full h-full object-cover rounded-2xl border border-border" />
-            <button
-              onClick={() => onChange({ ...value, photoUrl: undefined })}
-              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-foreground text-background flex items-center justify-center"
-              aria-label="Зураг устгах"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => fileRef.current?.click()}
-            disabled={uploading}
-            aria-label="Ачааны зураг"
-            className="w-[52px] h-[52px] shrink-0 rounded-2xl border border-dashed border-border bg-card flex items-center justify-center text-muted-foreground disabled:opacity-60"
-          >
-            {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Camera className="w-5 h-5" />}
-          </button>
-        )}
-        <button onClick={() => onChange({ ...value, fragile: !value.fragile })} aria-pressed={value.fragile} className={chip(value.fragile, "amber")}>
-          <AlertTriangle className="w-4 h-4" />
-          <span className="text-left leading-tight">Хэврэг{prices?.fragile ? <span className="block text-xs font-medium opacity-75">+₮{prices.fragile.toLocaleString()}</span> : null}</span>
-        </button>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => onChange({ ...value, handToHand: !value.handToHand })} aria-pressed={!!value.handToHand} className={chip(!!value.handToHand, "amber")}>
-          <HandHelping className="w-4 h-4" />
-          <span className="text-left leading-tight">Гараас гарт{prices?.handToHand ? <span className="block text-xs font-medium opacity-75">+₮{prices.handToHand.toLocaleString()}</span> : null}</span>
-        </button>
-        <button onClick={() => onChange({ ...value, urgent: !value.urgent })} aria-pressed={value.urgent} className={chip(value.urgent, "red")}>
-          <Zap className="w-4 h-4" />
-          <span className="text-left leading-tight">Яаралтай{prices?.urgent ? <span className="block text-xs font-medium opacity-75">+₮{prices.urgent.toLocaleString()}</span> : null}</span>
-        </button>
-      </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+    <div className="space-y-1.5">
+      <p className="text-[13px] leading-[17px] font-bold">Нэмэлт</p>
+      <OrderCard>
+        {extras.map((x) => (
+          <MenuRow
+            key={x.key}
+            icon={x.icon}
+            label={x.label}
+            sub={prices?.[x.key] ? `${x.sub} · +${prices[x.key]!.toLocaleString()} ₮` : x.sub}
+            right={<Switch on={!!value[x.key]} onChange={(on) => onChange({ ...value, [x.key]: on })} label={x.label} />}
+          />
+        ))}
+        <MenuRow
+          icon={Camera}
+          label="Ачааны зураг"
+          sub={error ? <span className="text-destructive">{error}</span> : value.photoUrl ? "Хавсаргасан" : "Заавал биш"}
+          right={value.photoUrl ? (
+            <>
+              <PhotoZoom src={value.photoUrl} alt="Ачааны зураг" className="w-11 h-11 rounded-[10px]" />
+              <button type="button" onClick={() => onChange({ ...value, photoUrl: undefined })} className={softBtn}>Арилгах</button>
+            </>
+          ) : (
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className={`${softBtn} min-w-[72px]`}>{uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Авах"}</button>
+          )}
+        />
+      </OrderCard>
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
     </div>
   );
 }

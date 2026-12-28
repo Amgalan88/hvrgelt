@@ -1,14 +1,21 @@
 import { useRef, useState } from "react";
-import { Camera, IdCard, Car, Bike, Hash, Loader2, CheckCircle, ShieldAlert, Save } from "lucide-react";
+import { Bike, Camera, Car, IdCard, Loader2 } from "lucide-react";
 import type { CourierDocs } from "../shared/types";
+import { BottomBar } from "../shared/Bars";
+import { Field, fieldCls } from "../shared/Field";
+import { FlowIcon } from "../shared/FlowIcon";
+import { MenuRow, SectionTitle } from "../shared/Menu";
+import { OrderCard, OrderNotice, chipBtn, mainBtn, softBtn, titleCls } from "../shared/OrderCard";
+import { PhotoZoom } from "../shared/OrderFacts";
+import { StepPills } from "../shared/StepPills";
 import { storePhoto } from "../../lib/photo";
-import { VEHICLES, VEHICLE_ICON, docItems, missingDocs, isMotorized, type DocKey, type Vehicle } from "../../lib/vehicles";
+import { VEHICLES, VEHICLE_ICON, docItems, missingDocs, isMotorized, type DocItem, type DocKey, type Vehicle } from "../../lib/vehicles";
+import { START_STEPS } from "./CourierStart";
 
 interface CourierDocsFormProps {
   docs: CourierDocs;
   /** Одоогийн тээврийн хэрэгсэл — шаардах баримт үүнээс хамаарна */
   vehicle?: Vehicle;
-  phone: string;
   /** vehicle-ийг зөвхөн сольсон үед дамжуулна — солиход дахин баталгаажуулна */
   onSave: (docs: CourierDocs & { vehicle?: Vehicle }) => Promise<void>;
 }
@@ -22,18 +29,20 @@ const PLACEHOLDER: Partial<Record<DocKey, string>> = {
   licenseExpiry: "2029.04.18",
 };
 
+const photoSub = (d: DocItem) =>
+  d.private ? "Зөвхөн админ харна" : d.key === "photoUrl" ? "Нүүр тод харагдах зураг" : d.required ? "Заавал" : "Заавал биш";
+
 /**
- * Хүргэгчийн баримт бичиг. Шаардлага нь тээврийн хэрэгслээс хамаарна
- * (lib/vehicles.ts): явган, дугуй бол цээж зураг л хангалттай; моторт
+ * Хүргэгчийн баримт. Шаардлага нь тээврийн хэрэгслээс хамаарна
+ * (lib/vehicles.ts): явган, дугуй бол цээж зураг, иргэний үнэмлэх; моторт
  * хэрэгсэлд жолооны үнэмлэх, хэрэгслийн зураг, улсын дугаар.
  * Супер админ шалгаж баталгаажуулах хүртэл захиалгын санал ирэхгүй.
  */
-export function CourierDocsForm({ docs, vehicle: initialVehicle, phone, onSave }: CourierDocsFormProps) {
+export function CourierDocsForm({ docs, vehicle: initialVehicle, onSave }: CourierDocsFormProps) {
   const [form, setForm] = useState<CourierDocs>(docs);
   const [vehicle, setVehicle] = useState<Vehicle | undefined>(initialVehicle);
   const [busy, setBusy] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
   const refs = {
@@ -45,8 +54,14 @@ export function CourierDocsForm({ docs, vehicle: initialVehicle, phone, onSave }
   const items = docItems(vehicle);
   const photoItems = items.filter((d) => PHOTO_KEYS.includes(d.key));
   const textItems = items.filter((d) => !PHOTO_KEYS.includes(d.key));
-  const missing = missingDocs(vehicle, form);
+  const text = (key: DocKey, from: CourierDocs = form) => ((from[key] as string | undefined) ?? "").trim();
   const vehicleChanged = vehicle !== initialVehicle;
+  const dirty = vehicleChanged || textItems.some((d) => text(d.key) !== text(d.key, docs));
+  const verified = docs.verified && !vehicleChanged;
+  const waiting = !verified && !dirty && missingDocs(vehicle, form).length === 0;
+  // Яг одоо бөглөх зүйл: дутуу эхнийх, бүгд бэлэн бол хадгалах
+  const next: DocKey | "vehicle" | "save" | null = !vehicle ? "vehicle"
+    : items.find((d) => d.required && !text(d.key))?.key ?? (dirty ? "save" : null);
 
   /**
    * Моторт ↔ моторгүй хэрэгсэл солиход үнэмлэхийн нүд өөр баримт болно
@@ -54,7 +69,6 @@ export function CourierDocsForm({ docs, vehicle: initialVehicle, phone, onSave }
    */
   function chooseVehicle(v: Vehicle) {
     setVehicle(v);
-    setSaved(false);
     setForm((f) => ({ ...f, licensePhotoUrl: isMotorized(v) === isMotorized(initialVehicle) ? docs.licensePhotoUrl : "" }));
   }
 
@@ -80,8 +94,6 @@ export function CourierDocsForm({ docs, vehicle: initialVehicle, phone, onSave }
     setError("");
     try {
       await onSave(vehicleChanged ? { ...form, vehicle } : form);
-      if (vehicleChanged) setForm((f) => ({ ...f, verified: false }));
-      setSaved(true);
     } catch {
       setError("Хадгалахад алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
@@ -90,155 +102,86 @@ export function CourierDocsForm({ docs, vehicle: initialVehicle, phone, onSave }
   }
 
   return (
-    <div className="space-y-3">
-      {/* Баталгаажуулалтын төлөв */}
-      {form.verified && !vehicleChanged ? (
-        <div className="bg-green-500/10 border border-green-500/25 rounded-2xl p-4 flex items-center gap-3">
-          <CheckCircle className="w-5 h-5 text-green-500 shrink-0" />
-          <div>
-            <p className="text-sm font-medium text-green-600 dark:text-green-400">Баталгаажсан</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Ажилд гарвал танд ойр захиалгын санал ирнэ.</p>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-4 flex items-start gap-3">
-          <ShieldAlert className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-medium text-amber-600 dark:text-amber-400">Баталгаажаагүй байна</p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {missing.length > 0
-                ? `Дутуу: ${missing.join(", ")}. Оруулсны дараа админ шалгаж баталгаажуулна.`
-                : "Мэдээлэл бүрэн. Админ шалгаж баталгаажуулах хүртэл хүлээнэ үү."}
-            </p>
-          </div>
-        </div>
-      )}
+    <>
+      {!verified && <StepPills steps={START_STEPS} current={waiting ? 1 : 0} label="Хүргэгч болох алхам" />}
+      <h1 className={`${titleCls} pb-0.5`}>{verified ? "Таны баримт" : waiting ? "Админ шалгаж байна" : "Баримтаа оруулна уу"}</h1>
 
-      {/* Тээврийн хэрэгсэл — шаардах баримтыг тодорхойлно */}
-      <div className="bg-card border border-border rounded-2xl p-4 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <Bike className="w-4 h-4 text-primary" />
-          <p className="text-sm font-medium">Юугаар хүргэх вэ</p>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
+      <OrderCard>
+        <OrderNotice title={verified ? "Баталгаажсан" : waiting ? "Та хүлээхэд болно" : undefined}>
+          {verified ? "Та захиалга авах бүрэн эрхтэй."
+            : waiting ? "Баримт бүрэн. Баталгаажмагц утсанд тань мэдэгдэнэ."
+            : docs.verified ? "Хэрэгслээ солибол админ дахин шалгаж баталгаажуулна."
+            : "Зураг оруулмагц өөрөө хадгалагдана. Бүрэн болмогц админ шалгана."}
+        </OrderNotice>
+        {photoItems.map((d) => {
+          const key = d.key as PhotoKey;
+          const url = form[key];
+          const choose = () => refs[key].current?.click();
+          return (
+            <div key={key}>
+              <input ref={refs[key]} type="file" accept="image/*" capture={key === "photoUrl" ? "user" : "environment"} className="hidden" onChange={(e) => pick(key, e.target.files?.[0])} />
+              <MenuRow
+                icon={key === "photoUrl" ? Camera : key === "licensePhotoUrl" ? IdCard : vehicle === "дугуй" ? Bike : Car}
+                label={d.label}
+                sub={busy === key ? "Хавсаргаж байна" : url && !d.private ? "Хавсаргасан" : photoSub(d)}
+                right={url ? (
+                  <span className="shrink-0 flex items-center gap-2">
+                    <PhotoZoom src={url} alt={d.label} className="w-14 h-11 rounded-[11px]" />
+                    <button type="button" onClick={choose} disabled={busy !== null} className={chipBtn} aria-label={`${d.label} солих`}>{busy === key ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Солих"}</button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={choose} disabled={busy !== null} className={`${softBtn} min-w-[72px] ${next === key ? "hv-next" : ""}`} aria-label={`${d.label} авах`}>
+                    {busy === key ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Camera className="w-4 h-4" /> Авах</>}
+                  </button>
+                )}
+              />
+            </div>
+          );
+        })}
+      </OrderCard>
+      {error && <p role="alert" className="px-1 text-[13px] leading-[18px] font-medium text-destructive">{error}</p>}
+
+      <section className="space-y-2 pt-2">
+        <SectionTitle>Юугаар хүргэх вэ?</SectionTitle>
+        <div role="radiogroup" aria-label="Юугаар хүргэх вэ?" className={`grid grid-cols-3 gap-2 rounded-[14px] ${next === "vehicle" ? "hv-next" : ""}`}>
           {VEHICLES.map((v) => (
             <button
               key={v}
+              type="button"
+              role="radio"
+              aria-checked={vehicle === v}
               onClick={() => chooseVehicle(v)}
-              aria-pressed={vehicle === v}
-              className={`flex flex-col items-center gap-1 py-2.5 rounded-xl border text-xs font-medium transition-colors ${
-                vehicle === v ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:border-primary/40"
+              className={`min-h-[68px] px-1 rounded-[14px] border flex flex-col items-center justify-center gap-1.5 text-[13px] leading-[17px] font-semibold first-letter:uppercase transition-colors ${
+                vehicle === v ? "bg-primary border-primary text-primary-foreground" : "bg-card border-border hover:bg-secondary/50"
               }`}
             >
-              <span className="text-lg leading-none">{VEHICLE_ICON[v]}</span> {v}
+              <span aria-hidden className="text-[20px] leading-none">{VEHICLE_ICON[v]}</span>
+              <span className="first-letter:uppercase">{v}</span>
             </button>
           ))}
         </div>
-        {vehicleChanged && form.verified && (
-          <p className="text-xs text-amber-600 dark:text-amber-400">Хэрэгсэл солибол админ дахин шалгаж баталгаажуулна.</p>
-        )}
-      </div>
+      </section>
 
-      {/* Зурагнууд */}
-      {photoItems.map((f) => {
-        const key = f.key as PhotoKey;
-        const Icon = key === "photoUrl" ? Camera : key === "licensePhotoUrl" ? IdCard : vehicle === "дугуй" ? Bike : Car;
-        const url = form[key];
-        return (
-          <div key={key} className="bg-card border border-border rounded-2xl p-4 space-y-2.5">
-            <div className="flex items-center gap-2">
-              <Icon className="w-4 h-4 text-primary" />
-              <p className="text-sm font-medium">{f.label}</p>
-              {!f.required && <span className="text-xs text-muted-foreground">заавал биш</span>}
-              {f.private && <span className="text-xs text-muted-foreground">зөвхөн админ харна</span>}
-              {url && <CheckCircle className="w-3.5 h-3.5 text-green-500 ml-auto" />}
-            </div>
-            <input
-              ref={refs[key]}
-              type="file"
-              accept="image/*"
-              capture={key === "photoUrl" ? "user" : "environment"}
-              className="hidden"
-              onChange={(e) => pick(key, e.target.files?.[0])}
-            />
-            {url ? (
-              <div className="space-y-2">
-                <img src={url} alt={f.label} className="w-full h-40 object-cover rounded-xl border border-border" />
-                <button
-                  onClick={() => refs[key].current?.click()}
-                  className="w-full border border-border text-muted-foreground py-2 rounded-xl text-xs hover:text-foreground hover:border-primary/40 transition-colors"
-                >
-                  Зураг солих
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => refs[key].current?.click()}
-                disabled={busy === key}
-                className="w-full border border-dashed border-border rounded-xl py-6 flex flex-col items-center gap-1.5 text-muted-foreground hover:border-primary/50 hover:text-foreground transition-colors disabled:opacity-50"
-              >
-                {busy === key ? <Loader2 className="w-5 h-5 animate-spin" /> : <Icon className="w-5 h-5" />}
-                <span className="text-xs">
-                  {busy === key ? "Хавсаргаж байна..." : key === "photoUrl" ? "Нүүр тод харагдах зураг авах" : "Зураг авах / сонгох"}
-                </span>
-              </button>
-            )}
-          </div>
-        );
-      })}
-
-      {photoItems.length > 0 && (
-        <p className="text-xs text-muted-foreground text-center -mt-1">Зураг оруулмагц автоматаар хадгалагдана.</p>
+      {textItems.length > 0 && (
+        <section className="space-y-3 pt-2">
+          <SectionTitle>Дугаар, үнэмлэх</SectionTitle>
+          {textItems.map((d) => (
+            <Field key={d.key} label={d.label} optional={!d.required} next={next === d.key}>
+              {(id) => (
+                <input id={id} value={(form[d.key] as string | undefined) ?? ""} onChange={(e) => setForm({ ...form, [d.key]: e.target.value })} placeholder={PLACEHOLDER[d.key]} className={fieldCls} />
+              )}
+            </Field>
+          ))}
+        </section>
       )}
 
-      {/* Текст талбарууд — моторт хэрэгсэлд */}
-      <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
-        {textItems.length > 0 && (
-          <div className="flex items-center gap-2">
-            <Hash className="w-4 h-4 text-primary" />
-            <p className="text-sm font-medium">Хэрэгсэл, үнэмлэхийн мэдээлэл</p>
-          </div>
-        )}
-        {textItems.map((f) => (
-          <div key={f.key}>
-            <label className="text-xs text-muted-foreground block mb-1.5">
-              {f.label}{!f.required && " (заавал биш)"}
-            </label>
-            <input
-              value={(form[f.key] as string | undefined) ?? ""}
-              onChange={(e) => { setForm({ ...form, [f.key]: e.target.value }); setSaved(false); }}
-              placeholder={PLACEHOLDER[f.key]}
-              className="w-full bg-secondary/50 border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary/50"
-            />
-          </div>
-        ))}
-        <div>
-          <label className="text-xs text-muted-foreground block mb-1.5">Утасны дугаар</label>
-          <input
-            value={phone}
-            disabled
-            className="w-full bg-secondary/30 border border-border rounded-xl px-3 py-2.5 text-sm text-muted-foreground"
-          />
-        </div>
-      </div>
-
-      {error && <p className="text-xs text-red-400 text-center">{error}</p>}
-
-      {(textItems.length > 0 || vehicleChanged) && (
-      <button
-        onClick={save}
-        disabled={saving}
-        className="w-full bg-primary text-primary-foreground py-3.5 rounded-2xl flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50"
-        style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
-      >
-        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-        {saved ? "Хадгалагдлаа" : "Хадгалах"}
-      </button>
+      {dirty && (
+        <BottomBar above>
+          <button type="button" onClick={save} disabled={saving} className={`${mainBtn} ${next === "save" ? "hv-next" : ""}`}>
+            {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Хадгалах <FlowIcon name="check" /></>}
+          </button>
+        </BottomBar>
       )}
-
-      <p className="text-xs text-muted-foreground text-center">
-        Цээж зураг, хэрэгслийн мэдээлэл ачаа авах үед үйлчлүүлэгчид харагдана.
-      </p>
-    </div>
+    </>
   );
 }

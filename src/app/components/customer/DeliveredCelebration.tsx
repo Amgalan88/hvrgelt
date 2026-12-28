@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import confetti from "canvas-confetti";
-import { Star, Send, CheckCircle, MessageSquareHeart } from "lucide-react";
+import { MessageSquareHeart, RotateCcw, Star } from "lucide-react";
+import { Field, fieldCls } from "../shared/Field";
+import { FlowIcon } from "../shared/FlowIcon";
+import { MenuRow } from "../shared/Menu";
+import { OrderCard, OrderRow, mainBtn, titleCls } from "../shared/OrderCard";
+import { Sheet } from "../shared/Sheet";
 import type { Order } from "../shared/types";
 
 interface DeliveredCelebrationProps {
@@ -10,20 +15,21 @@ interface DeliveredCelebrationProps {
   onRate: (orderId: string, score: number, comment?: string) => Promise<void>;
   onFeedback: (data: { phone: string; message: string; orderId?: string }) => Promise<void>;
   onDone: () => void;
+  onRepeat: () => void;
 }
 
 /**
- * Хүргэгдсэний дараах дэлгэц: цаасан солиут + хүргэгчийн зураг,
- * жолоочийн 5 оддын үнэлгээ, дараа нь санал хүсэлтийн талбар.
+ * Хүргэгдсэний дараах дэлгэц: баяр хүргэе, 5 одоор үнэлэх, санал үлдээх.
  *
  * Хүргэгчийн зураг: public/mascot.png (AI-аар зурсан манай хувцастай
  * ажилчин) байвал түүнийг, үгүй бол public/mascot.svg-г харуулна.
  */
-export function DeliveredCelebration({ order, userPhone, onRate, onFeedback, onDone }: DeliveredCelebrationProps) {
+export function DeliveredCelebration({ order, userPhone, onRate, onFeedback, onDone, onRepeat }: DeliveredCelebrationProps) {
   const [score, setScore] = useState(0);
   const [hover, setHover] = useState(0);
   const [rated, setRated] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [rateError, setRateError] = useState("");
 
   const [showForm, setShowForm] = useState(false);
   const [phone, setPhone] = useState(userPhone);
@@ -49,9 +55,13 @@ export function DeliveredCelebration({ order, userPhone, onRate, onFeedback, onD
     if (saving || rated) return;
     setScore(n);
     setSaving(true);
+    setRateError("");
     try {
       await onRate(order.id, n);
       setRated(true);
+    } catch {
+      setScore(0);
+      setRateError("Үнэлгээ хадгалж чадсангүй. Дахин дарна уу.");
     } finally {
       setSaving(false);
     }
@@ -68,6 +78,7 @@ export function DeliveredCelebration({ order, userPhone, onRate, onFeedback, onD
     try {
       await onFeedback({ phone, message, orderId: order.id });
       setSent(true);
+      setShowForm(false);
     } catch {
       setError("Илгээхэд алдаа гарлаа. Дахин оролдоно уу.");
     } finally {
@@ -75,127 +86,65 @@ export function DeliveredCelebration({ order, userPhone, onRate, onFeedback, onD
     }
   }
 
+  const shown = hover || score;
   return (
-    <div className="space-y-4">
-      {/* Баяр хүргэе */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.92 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ type: "spring", damping: 18, stiffness: 240 }}
-        className="bg-card border border-border rounded-2xl p-6 flex flex-col items-center text-center"
-      >
-        <img
+    <div className="space-y-[9px]">
+      <div className="rounded-[18px] bg-secondary flex justify-center pt-3">
+        <motion.img
+          initial={{ opacity: 0, scale: 0.92 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: "spring", damping: 18, stiffness: 240 }}
           src={mascot}
           onError={() => setMascot("/mascot.svg")}
-          alt="Хүргэгч"
-          className="w-32 h-32 object-contain"
+          alt=""
+          className="h-[132px] object-contain"
         />
-        <h2 className="mt-2" style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "1.4rem" }}>
-          Баярлалаа! 🎉
-        </h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Таны захиалга амжилттай хүргэгдлээ. Дахин үйлчлүүлэхийг хүсэн ерөөе.
-        </p>
-      </motion.div>
-
-      {/* Жолоочийн үнэлгээ */}
-      <div className="bg-card border border-border rounded-2xl p-5 text-center">
-        <p className="text-sm font-medium" style={{ fontFamily: "var(--font-display)" }}>
-          {order.courierName ? `${order.courierName}-г үнэлнэ үү` : "Хүргэлтээ үнэлнэ үү"}
-        </p>
-        <p className="text-xs text-muted-foreground mt-0.5">Таны оноо хүргэгчийн урамшуулалд нөлөөлнө</p>
-
-        <div className="flex items-center justify-center gap-1.5 mt-3">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <motion.button
-              key={n}
-              whileTap={{ scale: 0.85 }}
-              onClick={() => pick(n)}
-              onMouseEnter={() => !rated && setHover(n)}
-              onMouseLeave={() => setHover(0)}
-              disabled={rated || saving}
-              className="disabled:cursor-default"
-              aria-label={`${n} од`}
-            >
-              <Star
-                className={`w-9 h-9 transition-colors ${
-                  n <= (hover || score) ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40"
-                }`}
-              />
-            </motion.button>
-          ))}
-        </div>
-
-        {rated && (
-          <p className="text-xs text-green-500 mt-2.5 flex items-center justify-center gap-1.5">
-            <CheckCircle className="w-3.5 h-3.5" /> Үнэлгээ хадгалагдлаа. Баярлалаа!
-          </p>
-        )}
       </div>
+      <h1 className={`${titleCls} pb-0.5`}>Хүргэгдлээ. Баярлалаа!</h1>
 
-      {/* Санал хүсэлт */}
-      {sent ? (
-        <div className="bg-green-500/10 border border-green-500/30 rounded-2xl p-5 text-center">
-          <CheckCircle className="w-6 h-6 text-green-500 mx-auto" />
-          <p className="text-sm font-medium mt-2">Саналыг тань хүлээн авлаа</p>
-          <p className="text-xs text-muted-foreground mt-1">Бидний ажлыг сайжруулахад тусалсанд баярлалаа.</p>
+      <OrderCard>
+        <div className="px-3 py-3 space-y-2">
+          <p className="text-[14px] leading-[18px] font-bold">{rated ? "Үнэлгээ хадгалагдлаа. Баярлалаа!" : order.courierName ? `${order.courierName} хэр хүргэв?` : "Хүргэлт хэр байв?"}</p>
+          <div className={`inline-flex rounded-[14px] ${rated || saving ? "" : "hv-next"}`} role="group" aria-label="Үнэлгээ">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => pick(n)}
+                onMouseEnter={() => !rated && setHover(n)}
+                onMouseLeave={() => setHover(0)}
+                disabled={rated || saving}
+                aria-label={`${n} од`}
+                aria-pressed={score === n}
+                className="w-12 h-12 flex items-center justify-center disabled:cursor-default"
+              >
+                <Star className={`w-8 h-8 transition-colors ${n <= shown ? "fill-primary text-primary" : "text-[var(--field-border)]"}`} strokeWidth={1.8} />
+              </button>
+            ))}
+          </div>
+          {rateError && <p role="alert" className="text-[12px] leading-[16px] font-medium text-destructive">{rateError}</p>}
         </div>
-      ) : !showForm ? (
-        <button
-          onClick={() => setShowForm(true)}
-          className="w-full bg-secondary/50 border border-border rounded-2xl p-4 flex items-center gap-3 text-left hover:border-primary/50 transition-colors group"
-        >
-          <div className="w-10 h-10 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0">
-            <MessageSquareHeart className="w-4 h-4 text-primary" />
-          </div>
-          <div className="flex-1">
-            <p className="text-sm font-medium group-hover:text-primary transition-colors">
-              Бидний хамтын ажиллагаанд таны санал чухал
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">Дарж саналаа үлдээнэ үү</p>
-          </div>
-        </button>
-      ) : (
-        <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
-          <p className="text-sm font-medium" style={{ fontFamily: "var(--font-display)" }}>Санал хүсэлт</p>
-          <div>
-            <label className="text-xs text-muted-foreground block mb-1.5">Утасны дугаар</label>
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              type="tel"
-              placeholder="99000000"
-              className="w-full bg-secondary/50 border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary/50"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-muted-foreground block mb-1.5">Санал хүсэлт</label>
-            <textarea
-              value={message}
-              onChange={(e) => { setMessage(e.target.value); setError(""); }}
-              rows={4}
-              placeholder="Юуг сайжруулах вэ? Юу таалагдсан бэ?"
-              className="w-full bg-secondary/50 border border-border rounded-xl px-3 py-2.5 text-sm resize-none focus:outline-none focus:border-primary/50"
-            />
-          </div>
-          {error && <p className="text-xs text-red-400">{error}</p>}
-          <button
-            onClick={send}
-            disabled={sending}
-            className="w-full bg-primary text-primary-foreground py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50"
-            style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
-          >
-            <Send className="w-4 h-4" /> Илгээх
-          </button>
-        </div>
-      )}
+        <OrderRow label="Таны хаяг">{order.toDetail || order.toAddress}</OrderRow>
+        <MenuRow icon={MessageSquareHeart} label={sent ? "Саналыг тань хүлээн авлаа" : "Санал хүсэлт үлдээх"} sub={sent ? "Баярлалаа" : "Юуг сайжруулах вэ?"} onClick={sent ? undefined : () => setShowForm(true)} />
+        <MenuRow icon={RotateCcw} label="Дахин захиалах" sub="Ижил хаяг, ачаагаар" onClick={onRepeat} />
+      </OrderCard>
 
-      <button
-        onClick={onDone}
-        className="w-full border border-border text-muted-foreground py-3 rounded-xl text-sm hover:text-foreground hover:border-primary/40 transition-colors"
+      <button type="button" onClick={onDone} className={`${mainBtn} ${rated ? "hv-next" : ""}`}>Дуусгах <FlowIcon name="check" /></button>
+
+      <Sheet
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title="Санал хүсэлт"
+        subtitle="Юу таалагдсан, юуг сайжруулах вэ?"
+        footer={<button type="button" onClick={send} disabled={sending} className={`${mainBtn} ${message.trim().length >= 3 ? "hv-next" : ""}`}>{sending ? "Илгээж байна" : "Илгээх"}</button>}
       >
-        Дуусгах
-      </button>
+        <Field label="Таны санал" error={error}>
+          {(id) => <textarea id={id} value={message} onChange={(e) => { setMessage(e.target.value); setError(""); }} rows={4} className={`${fieldCls} resize-none`} />}
+        </Field>
+        <Field label="Утасны дугаар" hint="Шаардлагатай бол бид эргэж холбогдоно.">
+          {(id) => <input id={id} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" autoComplete="tel" className={fieldCls} />}
+        </Field>
+      </Sheet>
     </div>
   );
 }

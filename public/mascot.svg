@@ -3,15 +3,15 @@
        public/mascot.png нэрээр байрлуулбал автоматаар тэр нь харагдана. -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ff5a1f" stop-opacity=".22"/>
-      <stop offset="100%" stop-color="#ff5a1f" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#205740" stop-opacity=".2"/>
+      <stop offset="100%" stop-color="#205740" stop-opacity="0"/>
     </linearGradient>
   </defs>
   <circle cx="120" cy="120" r="118" fill="url(#bg)"/>
 
   <!-- бие / хүргэгчийн хантааз -->
-  <path d="M64 226c0-34 25-58 56-58s56 24 56 58z" fill="#ff5a1f"/>
-  <path d="M104 172h32l-16 26z" fill="#ffffff" opacity=".85"/>
+  <path d="M64 226c0-34 25-58 56-58s56 24 56 58z" fill="#ddfc8e"/>
+  <path d="M104 172h32l-16 26z" fill="#205740"/>
   <rect x="150" y="186" width="26" height="12" rx="3" fill="#ffffff" opacity=".55"/>
 
   <!-- гар, баглаа -->
@@ -22,14 +22,14 @@
   <!-- толгой -->
   <circle cx="120" cy="116" r="42" fill="#f3c6a0"/>
   <!-- малгай -->
-  <path d="M78 106a42 42 0 0 1 84 0z" fill="#1a2035"/>
-  <path d="M74 106h56v10H74z" fill="#0f1526"/>
-  <circle cx="120" cy="88" r="7" fill="#ff5a1f"/>
+  <path d="M78 106a42 42 0 0 1 84 0z" fill="#205740"/>
+  <path d="M74 106h56v10H74z" fill="#173f2f"/>
+  <circle cx="120" cy="88" r="7" fill="#ddfc8e"/>
 
   <!-- нүүр — инээмсэглэл -->
   <circle cx="106" cy="116" r="4.5" fill="#1a1614"/>
   <circle cx="136" cy="116" r="4.5" fill="#1a1614"/>
   <path d="M104 132c5 8 27 8 32 0" stroke="#1a1614" stroke-width="4.5" stroke-linecap="round" fill="none"/>
-  <circle cx="96" cy="128" r="6" fill="#ff5a1f" opacity=".25"/>
-  <circle cx="146" cy="128" r="6" fill="#ff5a1f" opacity=".25"/>
+  <circle cx="96" cy="128" r="6" fill="#e8794a" opacity=".25"/>
+  <circle cx="146" cy="128" r="6" fill="#e8794a" opacity=".25"/>
 </svg>

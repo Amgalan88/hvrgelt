@@ -3,8 +3,14 @@ import { OrderScene, type SceneKind } from "../shared/OrderScene";
 import { useState, useEffect, type FormEvent, type ReactNode } from "react";
 import { VEHICLES, VEHICLE_ICON, isMotorized, type Vehicle } from "../../lib/vehicles";
 import { VEHICLE_REACH } from "../../lib/dispatch";
-import { ArrowRight, ArrowLeft, Smartphone, Truck, User } from "lucide-react";
+import { ArrowLeft, Phone, Smartphone } from "lucide-react";
+import { Segment } from "../shared/Bars";
+import { Field, fieldCls } from "../shared/Field";
+import { FlowIcon } from "../shared/FlowIcon";
 import { Logo as AppLogo } from "../shared/Logo";
+import { MenuRow } from "../shared/Menu";
+import { OrderCard, RowNumber, mainBtn, quietBtn, softBtn, titleCls } from "../shared/OrderCard";
+import { roundBtn } from "../shared/Sheet";
 import { Spinner } from "../shared/Spinner";
 import type { UserRole } from "../shared/types";
 import type { AccountLookup, AuthMethod } from "../shared/store";
@@ -46,19 +52,10 @@ type Screen = "phone" | "password" | "setup" | "register" | "register-verify" | 
 
 const SAVED_PHONE_KEY = "hvrgelt_last_phone";
 
-const backBtn =
-  "inline-flex items-center min-h-11 gap-1.5 px-1 -ml-1 text-sm text-muted-foreground hover:text-foreground mb-4 self-start";
-/** Идэвхгүй үед бүдэг улбар биш, саарал. */
-const primaryBtn =
-  "w-full min-h-[3.25rem] bg-primary text-primary-foreground rounded-2xl font-bold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2 disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100 disabled:cursor-not-allowed disabled:hover:bg-secondary";
-const textInput =
-  "w-full min-h-[3.25rem] bg-card md:bg-background border border-border rounded-2xl px-4 text-base focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition";
-const linkBtn = "min-h-11 px-3 text-sm text-primary font-semibold hover:underline";
-
 const REGISTER_STEPS = ["Дугаар", "Мэдээлэл", "Баталгаа"] as const;
 const RESET_STEPS = ["SMS код", "Нууц үг"] as const;
 
-/** Нэвтрэлтийн бүх дэлгэцийн хүрээ — утсан дээр бүтэн дэлгэц, компьютер дээр голд нь карт */
+/** Нэвтрэлтийн бүх дэлгэцийн хүрээ: буцах товч, алхам, гарчиг, агуулга */
 function Shell({ back, title, intro, steps, step = 0, scene, children }: {
   back?: { label: string; onClick: () => void };
   title: string;
@@ -70,56 +67,58 @@ function Shell({ back, title, intro, steps, step = 0, scene, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-dvh bg-background text-foreground flex flex-col md:justify-center px-5 py-6 md:py-10">
-      <main className="w-full max-w-sm mx-auto md:max-w-md md:bg-card md:border md:border-border md:rounded-3xl md:p-8 md:shadow-sm flex flex-col">
-        {back ? (
-          <button type="button" onClick={back.onClick} className={backBtn}>
-            <ArrowLeft className="w-4 h-4" /> {back.label}
-          </button>
-        ) : null}
-        <div className="mb-6"><AppLogo /></div>
-        {steps && <div className="mb-4"><StepPills steps={steps} current={step} /></div>}
-        {scene && <OrderScene kind={scene} className="mb-5" />}
-        <h1 className="text-[1.75rem] font-extrabold leading-tight">{title}</h1>
-        {intro && <p className="text-muted-foreground text-sm mt-1.5 leading-relaxed">{intro}</p>}
-        <div className="mt-6">{children}</div>
+    <div className="min-h-dvh bg-background text-foreground flex flex-col md:justify-center">
+      <main className="w-full max-w-[440px] mx-auto px-6 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] md:py-10 space-y-[9px]">
+        <div className="h-[50px] flex items-center gap-3">
+          {back && <button type="button" onClick={back.onClick} aria-label={back.label} className={roundBtn}><ArrowLeft className="w-5 h-5" /></button>}
+          <AppLogo size="sm" />
+        </div>
+        {steps && <StepPills steps={steps} current={step} />}
+        {scene && <OrderScene kind={scene} />}
+        <div className="space-y-1.5 pb-2">
+          <h1 className={titleCls}>{title}</h1>
+          {intro && <p className="text-[14px] leading-[20px] text-muted-foreground">{intro}</p>}
+        </div>
+        {children}
       </main>
     </div>
   );
 }
 
 function ErrorNote({ children }: { children: ReactNode }) {
-  return children ? <p role="alert" className="text-sm text-destructive bg-destructive/10 rounded-xl px-3.5 py-2.5">{children}</p> : null;
+  return children ? <p role="alert" className="text-[13px] leading-[18px] font-medium text-destructive">{children}</p> : null;
 }
 
 /** Нэвтэрч буй дугаар. Нууц үг хадгалагч энэ талбарыг хэрэглэгчийн нэр гэж таньна */
 function PhoneRow({ phone, onChange }: { phone: string; onChange?: () => void }) {
   return (
-    <div className="flex items-center gap-2 bg-secondary/60 rounded-2xl pl-4 pr-1 min-h-[3.25rem]">
-      <Smartphone className="w-4 h-4 text-muted-foreground shrink-0" />
-      <input
-        name="username"
-        autoComplete="username"
-        aria-label="Утасны дугаар"
-        readOnly
-        tabIndex={-1}
-        value={phone}
-        className="flex-1 min-w-0 bg-transparent font-semibold tabular focus:outline-none"
-      />
-      {onChange && <button type="button" onClick={onChange} className={linkBtn}>Солих</button>}
-    </div>
+    <OrderCard>
+      <div className="flex items-center gap-2.5 px-3 py-2 min-h-[58px]">
+        <RowNumber n={<Smartphone className="w-4 h-4" />} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[12px] leading-[15px] font-semibold text-muted-foreground">Утасны дугаар</p>
+          <input
+            name="username"
+            autoComplete="username"
+            aria-label="Утасны дугаар"
+            readOnly
+            tabIndex={-1}
+            value={phone}
+            className="block w-full bg-transparent text-[15px] leading-5 font-bold tabular focus:outline-none"
+          />
+        </div>
+        {onChange && <button type="button" onClick={onChange} className={softBtn}>Солих</button>}
+      </div>
+    </OrderCard>
   );
 }
 
 function HelpPhones() {
   return (
-    <p className="text-xs text-muted-foreground leading-relaxed mt-6">
-      Оператор, партнёр бол эсвэл дугаар тань өөрчлөгдсөн бол залгаарай:{" "}
-      {PHONES.map((p, i) => (
-        <span key={p.tel}>{i > 0 && ", "}<a href={`tel:${p.tel}`} className="inline-block py-1 text-primary font-semibold tabular">{p.label}</a></span>
-      ))}
-      . Ажлын цаг {WORK_HOURS}.
-    </p>
+    <div className="pt-4 space-y-1.5">
+      <p className="text-[13px] leading-[18px] text-muted-foreground">Оператор, дэлгүүр эсвэл дугаар тань өөрчлөгдсөн бол залгаарай. Ажлын цаг {WORK_HOURS}.</p>
+      <OrderCard>{PHONES.map((p) => <MenuRow key={p.tel} icon={Phone} label={<span className="tabular">{p.label}</span>} href={`tel:${p.tel}`} />)}</OrderCard>
+    </div>
   );
 }
 
@@ -266,7 +265,7 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
     void fn();
   };
 
-  const submitLabel = (label: string) => (busy ? <><Spinner className="w-4 h-4" /> Түр хүлээнэ үү</> : label);
+  const submitLabel = (label: string) => (busy ? <><Spinner className="w-5 h-5" /> Түр хүлээнэ үү</> : <>{label} <FlowIcon name="arrow" /></>);
   const newPasswordError = newPassword.length >= 8 && newProblem ? newProblem : undefined;
 
   // ── Утасны дугаар ─────────────────────────────────────────────────
@@ -274,15 +273,27 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
     return (
       <Shell
         back={onBack && { label: "Нүүр хуудас", onClick: onBack }}
-        title={mode === "courier" ? "Хүргэгчээр нэвтрэх" : "Тавтай морил"}
-        intro="Утасны дугаараа оруулна уу. Бүртгэлгүй бол шууд бүртгүүлнэ."
+        title="Утасны дугаараа бичээрэй"
+        intro={mode === "courier" ? "Хүргэгчээр нэвтэрнэ. Бүртгэлгүй бол дараагийн алхамд бүртгүүлнэ." : "Бүртгэлгүй бол дараагийн алхамд шууд бүртгүүлнэ."}
         scene={mode === "courier" ? "dropoff" : "pickup"}
       >
-        <form onSubmit={onSubmit(submitPhone)} className="space-y-4">
-          <div>
-            <label htmlFor="login-phone" className="text-xs font-medium text-muted-foreground block mb-1.5">Утасны дугаар</label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium tabular">+976</span>
+        <form onSubmit={onSubmit(submitPhone)} className="space-y-3">
+          {savedPhone && !phone && (
+            <OrderCard>
+              <div className="flex items-center gap-2.5 px-3 py-2 min-h-[58px]">
+                <RowNumber n={<Smartphone className="w-4 h-4" />} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12px] leading-[15px] font-semibold text-muted-foreground">Сүүлд нэвтэрсэн</span>
+                  <span className="block text-[15px] leading-5 font-bold tabular">{savedPhone}</span>
+                </span>
+                <button type="button" onClick={() => { setPhone(savedPhone); setError(""); }} className={`${softBtn} hv-next`}>Сонгох</button>
+              </div>
+            </OrderCard>
+          )}
+          <div className="space-y-1.5">
+            <label htmlFor="login-phone" className="block text-[13px] leading-[17px] font-bold">Утасны дугаар</label>
+            <div className={`relative rounded-[12px] ${!isValidPhone(phone) && (!savedPhone || phone) ? "hv-next hv-next-field" : ""}`}>
+              <span aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-[15px] leading-5 font-medium text-muted-foreground tabular">+976</span>
               <input
                 id="login-phone"
                 name="username"
@@ -293,24 +304,12 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
                 inputMode="numeric"
                 autoComplete="username tel-national"
                 autoFocus
-                className={`${textInput} pl-16 text-lg font-semibold tracking-wide tabular`}
+                className={`${fieldCls} !pl-[58px] !min-h-[52px] !text-[18px] !leading-6 !font-bold tabular`}
               />
             </div>
           </div>
-          {savedPhone && !phone && (
-            <button
-              type="button"
-              onClick={() => { setPhone(savedPhone); setError(""); }}
-              className="w-full min-h-11 flex items-center justify-between bg-secondary/60 hover:bg-secondary rounded-xl px-3.5 py-2.5 text-sm transition-colors"
-            >
-              <span className="flex items-center gap-2 text-muted-foreground"><Smartphone className="w-4 h-4" /> Сүүлд нэвтэрсэн</span>
-              <span className="font-semibold tabular">{savedPhone}</span>
-            </button>
-          )}
           <ErrorNote>{error}</ErrorNote>
-          <button type="submit" disabled={!isValidPhone(phone) || busy} className={primaryBtn}>
-            {busy ? submitLabel("") : <>Үргэлжлүүлэх <ArrowRight className="w-4 h-4" /></>}
-          </button>
+          <button type="submit" disabled={!isValidPhone(phone) || busy} className={`${mainBtn} hv-next`}>{submitLabel("Үргэлжлүүлэх")}</button>
         </form>
       </Shell>
     );
@@ -326,7 +325,7 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
         title="Нэвтрэх"
         intro={legacy ? `${method === "pin" ? "PIN кодоо" : "Pattern-аа"} сүүлийн удаа оруулна уу. Дараа нь нууц үгээр солино.` : undefined}
       >
-        <form onSubmit={onSubmit(() => submitPassword())} className="space-y-4">
+        <form onSubmit={onSubmit(() => submitPassword())} className="space-y-3">
           <PhoneRow phone={clean} onChange={toPhone} />
           {method === "pattern" ? (
             <>
@@ -341,14 +340,13 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
                 value={password}
                 onChange={(v) => { setPassword(v); setError(""); }}
                 autoFocus
+                next={!password && !left}
               />
               <ErrorNote>{lockNote || error}</ErrorNote>
-              <button type="submit" disabled={!password || busy || left > 0} className={primaryBtn}>{submitLabel("Нэвтрэх")}</button>
+              <button type="submit" disabled={!password || busy || left > 0} className={`${mainBtn} hv-next`}>{submitLabel("Нэвтрэх")}</button>
             </>
           )}
-          <div className="text-center">
-            <button type="button" onClick={startReset} className={linkBtn}>Мартсан уу?</button>
-          </div>
+          <button type="button" onClick={startReset} className={`${quietBtn} ${left > 0 ? "hv-next" : ""}`}>Нууц үгээ мартсан уу?</button>
         </form>
       </Shell>
     );
@@ -362,11 +360,11 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
         title={greeting ? `Сайн байна уу, ${greeting}!` : "Нууц үгээ тохируулна уу"}
         intro="Шинэ нууц үгээ тохируулна уу. Энэ төхөөрөмж дээр гарах хүртлээ дахин оруулахгүй."
       >
-        <form onSubmit={onSubmit(submitSetup)} className="space-y-4">
+        <form onSubmit={onSubmit(submitSetup)} className="space-y-3">
           <PhoneRow phone={clean} />
-          <PasswordField label="Шинэ нууц үг" isNew autoFocus value={newPassword} onChange={(v) => { setNewPassword(v); setError(""); }} error={newPasswordError} />
+          <PasswordField label="Шинэ нууц үг" isNew autoFocus next={!!newProblem} value={newPassword} onChange={(v) => { setNewPassword(v); setError(""); }} error={newPasswordError} />
           <ErrorNote>{error}</ErrorNote>
-          <button type="submit" disabled={!!newProblem || busy} className={primaryBtn}>{submitLabel("Хадгалаад нэвтрэх")}</button>
+          <button type="submit" disabled={!!newProblem || busy} className={`${mainBtn} hv-next`}>{submitLabel("Хадгалаад нэвтрэх")}</button>
         </form>
       </Shell>
     );
@@ -393,7 +391,7 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
             if (id) go("reset");
           }}
         />
-        <div className="mt-4"><ErrorNote>{error}</ErrorNote></div>
+        <ErrorNote>{error}</ErrorNote>
         <HelpPhones />
       </Shell>
     );
@@ -402,11 +400,11 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
   if (screen === "reset") {
     return (
       <Shell back={{ label: "Буцах", onClick: startReset }} title="Шинэ нууц үг" steps={RESET_STEPS} step={1} intro="Дугаар баталгаажлаа. Бусад төхөөрөмж дээрх нэвтрэлт хаагдана.">
-        <form onSubmit={onSubmit(submitReset)} className="space-y-4">
+        <form onSubmit={onSubmit(submitReset)} className="space-y-3">
           <PhoneRow phone={clean} />
-          <PasswordField label="Шинэ нууц үг" isNew autoFocus value={newPassword} onChange={(v) => { setNewPassword(v); setError(""); }} error={newPasswordError} />
+          <PasswordField label="Шинэ нууц үг" isNew autoFocus next={!!newProblem} value={newPassword} onChange={(v) => { setNewPassword(v); setError(""); }} error={newPasswordError} />
           <ErrorNote>{error}</ErrorNote>
-          <button type="submit" disabled={!!newProblem || busy} className={primaryBtn}>{submitLabel("Хадгалаад нэвтрэх")}</button>
+          <button type="submit" disabled={!!newProblem || busy} className={`${mainBtn} hv-next`}>{submitLabel("Хадгалаад нэвтрэх")}</button>
         </form>
       </Shell>
     );
@@ -432,10 +430,10 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
             if (id) void run(() => register(id === "skip" ? undefined : id));
           }}
         />
-        <div className="mt-4 space-y-3">
+        <div className="space-y-3">
           <ErrorNote>{error}</ErrorNote>
           {verificationId && (
-            <button type="button" disabled={busy} onClick={() => void run(() => register(verificationId === "skip" ? undefined : verificationId))} className={primaryBtn}>
+            <button type="button" disabled={busy} onClick={() => void run(() => register(verificationId === "skip" ? undefined : verificationId))} className={`${mainBtn} hv-next`}>
               {submitLabel("Бүртгэлээ дуусгах")}
             </button>
           )}
@@ -450,61 +448,37 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
       steps={REGISTER_STEPS} step={1} title="Бүртгүүлэх"
       intro={mode === "courier" ? "Бүртгүүлсний дараа баримт бичгээ оруулна." : "Энэ дугаар бүртгэлгүй байна. Нэг удаа бүртгүүлээд шууд захиална."}
     >
-      <form onSubmit={onSubmit(submitRegister)} className="space-y-4">
-        <div className="grid grid-cols-2 gap-2 p-1 bg-secondary rounded-2xl" role="radiogroup" aria-label="Бүртгэлийн төрөл">
-          {([
-            { key: "customer", label: "Үйлчлүүлэгч", icon: User },
-            { key: "courier", label: "Хүргэгч", icon: Truck },
-          ] as const).map(({ key, label, icon: Icon }) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={mode === key}
-              onClick={() => { setMode(key); setVerificationId(null); }}
-              className={`flex items-center justify-center gap-2 min-h-11 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                mode === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Icon className="w-4 h-4" /> {label}
-            </button>
-          ))}
-        </div>
-
+      <form onSubmit={onSubmit(submitRegister)} className="space-y-3">
+        <Segment
+          label="Бүртгэлийн төрөл"
+          value={mode}
+          onChange={(key) => { setMode(key); setVerificationId(null); }}
+          items={[{ key: "customer", label: "Захиалагч" }, { key: "courier", label: "Хүргэгч" }]}
+        />
         <PhoneRow phone={clean} onChange={toPhone} />
-        <div>
-          <label htmlFor="reg-name" className="text-xs font-medium text-muted-foreground block mb-1.5">Овог нэр</label>
-          <input id="reg-name" name="name" autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Б. Болд" className={textInput} />
-        </div>
-        <PasswordField label="Нууц үг" isNew value={newPassword} onChange={(v) => { setNewPassword(v); setError(""); }} error={newPasswordError} />
+        <Field label="Овог, нэр" next={!name.trim()}>
+          {(id) => <input id={id} name="name" autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Б. Болд" className={fieldCls} />}
+        </Field>
+        <PasswordField label="Нууц үг" isNew next={!!name.trim() && !!newProblem} value={newPassword} onChange={(v) => { setNewPassword(v); setError(""); }} error={newPasswordError} />
         {mode === "courier" && (
-          <div>
-            <p className="text-xs text-muted-foreground mb-1.5">Юугаар хүргэх вэ?</p>
-            <div className="bg-card md:bg-background border border-border rounded-2xl divide-y divide-border overflow-hidden" role="radiogroup" aria-label="Тээврийн хэрэгсэл">
-              {VEHICLE_CHOICES.map((v) => {
-                const on = vehicle === v.key;
-                return (
-                  <button
-                    key={v.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setVehicle(v.key)}
-                    className={`w-full min-h-11 flex items-center gap-3 px-3.5 py-3 text-left transition-colors ${on ? "bg-primary/10" : "hover:bg-secondary/50"}`}
-                  >
-                    <span className="text-2xl leading-none w-8 text-center">{v.emoji}</span>
-                    <span className="flex-1 min-w-0">
-                      <span className={`block text-sm font-semibold capitalize ${on ? "text-primary" : ""}`}>{v.key}</span>
-                      <span className="block text-xs text-muted-foreground leading-snug">
-                        {v.needs}{v.note ? ` · ${v.note}` : ""}
+          <div className="space-y-1.5">
+            <p className="text-[13px] leading-[17px] font-bold">Юугаар хүргэх вэ?</p>
+            <div role="radiogroup" aria-label="Тээврийн хэрэгсэл" className={`rounded-[18px] ${name.trim() && !newProblem && !vehicle ? "hv-next hv-next-field" : ""}`}>
+              <OrderCard>
+                {VEHICLE_CHOICES.map((v) => {
+                  const on = vehicle === v.key;
+                  return (
+                    <button key={v.key} type="button" role="radio" aria-checked={on} onClick={() => setVehicle(v.key)} className={`w-full min-h-[58px] flex items-center gap-3 px-3 py-2.5 text-left transition-colors ${on ? "bg-secondary" : "hover:bg-secondary/50"}`}>
+                      <span aria-hidden className="shrink-0 w-8 text-center text-[22px] leading-none">{v.emoji}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] leading-[18px] font-semibold first-letter:uppercase">{v.key}</span>
+                        <span className="block mt-0.5 text-[12px] leading-[16px] font-normal text-muted-foreground">{v.needs}{v.note ? ` · ${v.note}` : ""}</span>
                       </span>
-                    </span>
-                    <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${on ? "border-primary" : "border-border"}`}>
-                      {on && <span className="w-2.5 h-2.5 rounded-full bg-primary" />}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span aria-hidden className={`shrink-0 w-[22px] h-[22px] rounded-full flex items-center justify-center ${on ? "bg-primary text-primary-foreground" : "border-2 border-[var(--field-border)]"}`}>{on && <FlowIcon name="checkSmall" />}</span>
+                    </button>
+                  );
+                })}
+              </OrderCard>
             </div>
           </div>
         )}
@@ -512,11 +486,11 @@ export function LoginPage({ onLogin, resolveByPhone, initialMode = "customer", o
         <button
           type="submit"
           disabled={!name.trim() || !!newProblem || (mode === "courier" && !vehicle) || busy}
-          className={primaryBtn}
+          className={`${mainBtn} hv-next`}
         >
           {submitLabel("Үргэлжлүүлэх")}
         </button>
-        <p className="text-xs text-muted-foreground text-center leading-relaxed">
+        <p className="text-[12px] leading-[17px] text-muted-foreground text-center">
           Бүртгүүлснээр <a href="/terms" target="_blank" rel="noreferrer" className="underline">үйлчилгээний нөхцөл</a>, <a href="/privacy" target="_blank" rel="noreferrer" className="underline">нууцлалын бодлогыг</a> зөвшөөрнө.
         </p>
       </form>

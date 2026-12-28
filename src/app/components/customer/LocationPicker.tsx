@@ -1,6 +1,11 @@
 import { lazy, Suspense, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion } from "motion/react";
-import { X, LocateFixed, Check, Loader2, Search } from "lucide-react";
+import { LocateFixed, Loader2, Search } from "lucide-react";
+import { FlowIcon } from "../shared/FlowIcon";
+import { fieldCls } from "../shared/Field";
+import { mainBtn } from "../shared/OrderCard";
+import { roundBtn, useDialog } from "../shared/Sheet";
 import { searchMap, type PlaceResult } from "../../lib/places";
 import { DARKHAN_CENTER, currentPosition, geoErrorText, type GeoError, type LatLng } from "../../lib/geo";
 
@@ -49,12 +54,15 @@ export function LocationPicker({ target, initial, onPick, onClose, title: titleO
   const [q, setQ] = useState(initialQuery);
   const [results, setResults] = useState<PlaceResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [notFound, setNotFound] = useState(false);
   async function runSearch() {
     if (q.trim().length < 3) return;
     setSearching(true);
+    setNotFound(false);
     const ctrl = new AbortController();
     const r = await searchMap(q, ctrl.signal);
     setResults(r);
+    setNotFound(!r.length);
     setSearching(false);
   }
   async function jump(r: PlaceResult) {
@@ -63,77 +71,79 @@ export function LocationPicker({ target, initial, onPick, onClose, title: titleO
     if (pos) { setJumpTo(pos); setCenter(pos); }
   }
 
-  return (
+  const ref = useDialog(true, onClose);
+
+  return createPortal(
     <motion.div
-      className="fixed inset-0 z-[70] bg-background flex flex-col"
+      ref={ref}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      className="fixed inset-0 z-[70] bg-background flex flex-col focus:outline-none"
       initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 24 }}
       transition={{ duration: 0.2 }}
     >
-      <header className="flex items-center gap-3 px-4 py-3 border-b border-border bg-background">
-        <button onClick={onClose} aria-label="Хаах" className="w-9 h-9 -ml-1.5 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary">
-          <X className="w-5 h-5" />
-        </button>
-        <div className="min-w-0">
-          <p className="font-bold leading-tight">{title}</p>
-          <p className="text-xs text-muted-foreground">Газрын зургийг чирж тэмдгийг яг байрлал дээр тавина</p>
+      <header className="pt-[env(safe-area-inset-top)]">
+        <div className="max-w-[440px] md:max-w-2xl mx-auto px-6 pt-2 pb-2.5 space-y-2.5">
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={onClose} aria-label="Буцах" className={roundBtn}><FlowIcon name="back" /></button>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[15px] leading-[19px] font-bold">{title}</p>
+              <p className="text-[12px] leading-[16px] text-muted-foreground">Зургаа чирж, тэмдгийг яг байрлал дээр нь тавина</p>
+            </div>
+          </div>
+          <form onSubmit={(e) => { e.preventDefault(); void runSearch(); }} className="relative">
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Газар, байгууллага хайх"
+              aria-label="Газар хайх"
+              enterKeyHint="search"
+              className={`${fieldCls} pr-[74px]`}
+            />
+            <button type="submit" aria-label="Хайх" className="absolute right-1 top-1 h-10 min-w-[62px] rounded-[9px] bg-secondary text-primary flex items-center justify-center">
+              {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+            </button>
+            {(results.length > 0 || notFound) && (
+              <div className="absolute inset-x-0 top-full mt-1.5 z-[700] bg-card border border-border rounded-[14px] shadow-lg overflow-hidden divide-y divide-border max-h-[45dvh] overflow-y-auto">
+                {notFound && <p className="px-3 py-3 text-[13px] leading-[18px] text-muted-foreground">Олдсонгүй. Зургаа чирж цэгээ заана уу.</p>}
+                {results.map((r) => (
+                  <button key={r.id} type="button" onClick={() => void jump(r)} className="w-full min-h-12 text-left px-3 py-2 hover:bg-secondary/60 active:bg-secondary">
+                    <span className="block text-[14px] leading-[18px] font-semibold truncate">{r.name}</span>
+                    {r.subtitle && <span className="block text-[12px] leading-[16px] font-normal text-muted-foreground truncate">{r.subtitle}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
         </div>
       </header>
-
-      <form
-        onSubmit={(e) => { e.preventDefault(); void runSearch(); }}
-        className="relative px-4 py-2.5 border-b border-border bg-background"
-      >
-        <div className="flex items-center gap-2 bg-secondary/70 rounded-xl px-3">
-          <Search className="w-4 h-4 text-muted-foreground shrink-0" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Газар хайх — жишээ: Магнолия супермаркет"
-            enterKeyHint="search"
-            className="flex-1 min-w-0 bg-transparent py-2.5 text-sm focus:outline-none"
-          />
-          {searching ? <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /> : (
-            <button type="submit" className="text-xs font-semibold text-primary px-1">Хайх</button>
-          )}
-        </div>
-        {results.length > 0 && (
-          <div className="absolute left-4 right-4 top-full mt-1 z-[700] bg-card border border-border rounded-xl shadow-lg overflow-hidden divide-y divide-border">
-            {results.map((r) => (
-              <button key={r.id} type="button" onClick={() => void jump(r)} className="w-full text-left px-3 py-2.5 active:bg-secondary/60">
-                <span className="block text-sm font-semibold truncate">{r.name}</span>
-                {r.subtitle && <span className="block text-xs text-muted-foreground truncate">{r.subtitle}</span>}
-              </button>
-            ))}
-          </div>
-        )}
-      </form>
 
       <div className="relative flex-1">
         <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center"><Loader2 className="w-6 h-6 text-primary animate-spin" /></div>}>
           <MapView className="absolute inset-0" center={jumpTo} pick={target} onCenterChange={setCenter} zoom={initial ? 17 : 14} />
         </Suspense>
-
         <button
+          type="button"
           onClick={useMyLocation}
           disabled={locating}
-          className="absolute top-3 right-3 z-[600] flex items-center gap-1.5 bg-card border border-border shadow-md rounded-full pl-3 pr-3.5 py-2 text-sm font-semibold disabled:opacity-60"
+          className="absolute top-3 right-3 z-[600] min-h-11 flex items-center gap-1.5 bg-card text-primary shadow-md rounded-[14px] px-3.5 text-[13px] font-bold disabled:opacity-60"
         >
-          {locating ? <Loader2 className="w-4 h-4 animate-spin" /> : <LocateFixed className="w-4 h-4 text-primary" />}
+          {locating ? <Loader2 className="w-4 h-4 animate-spin" /> : <LocateFixed className="w-4 h-4" />}
           Миний байршил
         </button>
       </div>
 
-      <div className="border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-2">
-        {(error || externalError) && <p className="text-xs text-destructive">{error || externalError}</p>}
-        <button
-          onClick={() => onPick(center)}
-          className="w-full bg-primary text-primary-foreground py-4 rounded-2xl font-bold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors"
-        >
-          <Check className="w-5 h-5" /> Энэ цэгийг сонгох
-        </button>
+      <div className="bg-card border-t border-border">
+        <div className="max-w-[440px] mx-auto px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-2">
+          {(error || externalError) && <p role="alert" className="text-[12px] leading-[16px] font-medium text-destructive">{error || externalError}</p>}
+          <button type="button" onClick={() => onPick(center)} className={`${mainBtn} hv-next`}>Энэ цэгийг сонгох <FlowIcon name="check" /></button>
+        </div>
       </div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }

@@ -1,0 +1,20 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="91" height="83" viewBox="0 0 91 83" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="residence">
+<path id="Vector" d="M0 83V21C0 15.6667 2.66667 13 8 13H26V83H0Z" fill="#AFCEAA"/>
+<path id="Vector_2" d="M17 83V12C17 4 21 0 29 0H91V83H17Z" fill="#C9E0BC"/>
+<path id="Vector_3" d="M17 15V12C17 4 21 0 29 0H91V6H30C23.3333 6 19 9 17 15Z" fill="#D7E8C8"/>
+<path id="Vector_4" d="M17 78H91V83H17V78Z" fill="#ACCAA4"/>
+<g id="entrance">
+<path id="Vector_5" d="M26 80V40C26 36.6667 27.6667 35 31 35H58C60 35 61 36 61 38V80H26Z" fill="#A3C59F"/>
+<path id="Vector_6" d="M29 80V41C29 39 30 38 32 38H56C57.3333 38 58 38.6667 58 40V80H29Z" fill="#255C45"/>
+<path id="Vector_7" d="M34 42H54V60H34V42Z" fill="#397155"/>
+<path id="Vector_8" d="M54 64H51C50.4477 64 50 64.4477 50 65C50 65.5523 50.4477 66 51 66H54C54.5523 66 55 65.5523 55 65C55 64.4477 54.5523 64 54 64Z" fill="#D2E1B8"/>
+<path id="Vector_9" d="M60 79H27C26.4477 79 26 79.4477 26 80V82C26 82.5523 26.4477 83 27 83H60C60.5523 83 61 82.5523 61 82V80C61 79.4477 60.5523 79 60 79Z" fill="#779F7B"/>
+</g>
+<g id="round-window">
+<path id="Vector_10" d="M73 35C77.9706 35 82 30.9706 82 26C82 21.0294 77.9706 17 73 17C68.0294 17 64 21.0294 64 26C64 30.9706 68.0294 35 73 35Z" fill="#A7C7A1"/>
+<path id="Vector_11" d="M73 33C77.4183 33 81 29.4183 81 25C81 20.5817 77.4183 17 73 17C68.5817 17 65 20.5817 65 25C65 29.4183 68.5817 33 73 33Z" fill="#255C45"/>
+<path id="Vector_12" d="M73 30.5C76.0376 30.5 78.5 28.0376 78.5 25C78.5 21.9624 76.0376 19.5 73 19.5C69.9624 19.5 67.5 21.9624 67.5 25C67.5 28.0376 69.9624 30.5 73 30.5Z" fill="#E3ECCA"/>
+</g>
+</g>
+</svg>

@@ -32,6 +32,13 @@ export interface Service {
   subs: SubService[];
 }
 
+/** Нэг мөрт багтах богино нэр */
+export const SERVICE_SHORT: Record<string, string> = {
+  goods: "20 кг хүртэл ачаа",
+  "goods-heavy": "20 кг-аас дээш ачаа",
+  kids: "Хүүхэд хүргэлт",
+};
+
 // Ачааны машинуудад давтагдах дэд төрлүүд
 const LOAD_SUBS: SubService[] = [
   { id: "many",     label: "Олон ширхэгтэй",    desc: "Хэд хэдэн ачаа, ачих буулгах удаан" },

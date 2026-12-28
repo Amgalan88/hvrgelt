@@ -1,64 +1,53 @@
-import type { ReactNode } from "react";
-import { LogOut, Moon, Sun } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { CircleHelp, LogOut, Menu as MenuIcon, Moon, type LucideIcon } from "lucide-react";
+import { Switch } from "./Field";
 import { LogoMark } from "./Logo";
+import { MenuRow } from "./Menu";
+import { OrderCard } from "./OrderCard";
+import { Sheet, roundBtn } from "./Sheet";
 
-/** Толгой хэсгийн icon товч — утсан дээр хуруугаар дарахад хангалттай 36px */
-export const HEADER_ICON_BTN =
-  "w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors disabled:opacity-40";
-
-export function HeaderIconButton({
-  onClick,
-  label,
-  children,
-}: {
-  onClick: () => void;
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <button onClick={onClick} title={label} aria-label={label} className={HEADER_ICON_BTN}>
-      {children}
-    </button>
-  );
-}
+export interface MenuEntry { icon: LucideIcon; label: string; sub?: string; onClick: () => void }
 
 interface RoleHeaderProps {
   /** Хэрэглэгч эсвэл байгууллагын нэр */
   title: string;
-  /** Role, үнэлгээ гэх мэт нэмэлт мөр */
+  /** Үүрэг, үнэлгээ гэх мэт нэмэлт мөр */
   subtitle?: ReactNode;
   /** Агуулгын өргөнтэй тааруулна */
-  width?: "sm" | "2xl";
+  wide?: boolean;
   theme: "dark" | "light";
   onToggleTheme: () => void;
   onLogout: () => void;
-  /** Горим, гарах товчны өмнө орох нэмэлт товчнууд */
+  onHelp?: () => void;
+  menu?: MenuEntry[];
+  /** Цэсэнд орох бэлэн мөрүүд (мэдэгдэл гэх мэт) */
   children?: ReactNode;
 }
 
-/**
- * Хүргэгч, оператор, партнёр, супер админы апп-ын нийтлэг толгой.
- * Өмнө нь апп бүр өөр өөр бүтэцтэй, icon-ууд padding-гүй 16px байв.
- */
-export function RoleHeader({ title, subtitle, width = "sm", theme, onToggleTheme, onLogout, children }: RoleHeaderProps) {
+/** Хүргэгч, оператор, партнёр, супер админы нийтлэг толгой. Бүх тохиргоо нэг цэсэнд */
+export function RoleHeader({ title, subtitle, wide = false, theme, onToggleTheme, onLogout, onHelp, menu = [], children }: RoleHeaderProps) {
+  const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-40 bg-background/90 backdrop-blur-md border-b border-border">
-      <div className={`${width === "2xl" ? "max-w-2xl" : "max-w-sm"} mx-auto px-4 py-2.5 flex items-center gap-3`}>
-        <LogoMark size={36} />
+    <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+      <div className={`${wide ? "max-w-2xl lg:max-w-5xl" : "max-w-[440px]"} mx-auto px-6 h-[58px] flex items-center gap-3`}>
+        <LogoMark size={38} />
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-bold leading-tight truncate">{title}</p>
-          {subtitle && <div className="text-xs text-muted-foreground leading-tight mt-0.5 truncate">{subtitle}</div>}
+          <p className="text-[15px] leading-[19px] font-bold truncate">{title}</p>
+          {subtitle && <div className="text-[12px] leading-[16px] text-muted-foreground truncate">{subtitle}</div>}
         </div>
-        <div className="flex items-center shrink-0 -mr-1.5">
-          {children}
-          <HeaderIconButton onClick={onToggleTheme} label={theme === "dark" ? "Цайвар горим" : "Харанхуй горим"}>
-            {theme === "dark" ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
-          </HeaderIconButton>
-          <HeaderIconButton onClick={onLogout} label="Гарах">
-            <LogOut className="w-[18px] h-[18px]" />
-          </HeaderIconButton>
-        </div>
+        <button type="button" onClick={() => setOpen(true)} aria-label="Цэс" className={roundBtn}><MenuIcon className="w-5 h-5" /></button>
       </div>
+      <Sheet open={open} onClose={() => setOpen(false)} title={title} subtitle={subtitle}>
+        <OrderCard>
+          {menu.map((m) => <MenuRow key={m.label} icon={m.icon} label={m.label} sub={m.sub} onClick={() => { setOpen(false); m.onClick(); }} />)}
+          {onHelp && <MenuRow icon={CircleHelp} label="Заавар" sub="Хэрхэн ашиглах вэ" onClick={() => { setOpen(false); onHelp(); }} />}
+          {children}
+          <MenuRow icon={Moon} label="Харанхуй горим" right={<Switch on={theme === "dark"} onChange={onToggleTheme} label="Харанхуй горим" />} />
+        </OrderCard>
+        <OrderCard>
+          <MenuRow icon={LogOut} label="Гарах" danger chevron={false} onClick={() => { setOpen(false); onLogout(); }} />
+        </OrderCard>
+      </Sheet>
     </header>
   );
 }
