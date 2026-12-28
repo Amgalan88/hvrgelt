@@ -29,7 +29,7 @@ export function RoleHeader({ title, subtitle, wide = false, theme, onToggleTheme
   const [open, setOpen] = useState(false);
   return (
     <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
-      <div className={`${wide ? "max-w-2xl" : "max-w-[440px]"} mx-auto px-6 h-[58px] flex items-center gap-3`}>
+      <div className={`${wide ? "max-w-2xl lg:max-w-5xl" : "max-w-[440px]"} mx-auto px-6 h-[58px] flex items-center gap-3`}>
         <LogoMark size={38} />
         <div className="min-w-0 flex-1">
           <p className="text-[15px] leading-[19px] font-bold truncate">{title}</p>

@@ -1,41 +1,17 @@
 import { useState } from "react";
-import { ChevronRight, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import type { Order } from "../shared/types";
 import { Segment } from "../shared/Bars";
 import { FlowIcon } from "../shared/FlowIcon";
 import { SectionTitle } from "../shared/Menu";
-import { OrderCard, RowNumber, mainBtn, quietBtn, softBtn, titleCls } from "../shared/OrderCard";
+import { OrderCard, mainBtn, quietBtn, softBtn, titleCls } from "../shared/OrderCard";
+import { OrderListRow, RowAction } from "../shared/OrderListRow";
 import { OrderScene } from "../shared/OrderScene";
 import { StatusChip, turnOf } from "../shared/orderStatus";
 import { useUndo } from "../shared/Undo";
-import { serviceIcon } from "./serviceIcons";
+import { groupByDay } from "../../lib/days";
 
 const isActive = (o: Order) => !["хүргэгдсэн", "цуцлагдсан"].includes(o.status);
-
-/** "Өнөөдөр", "Өчигдөр", "10-р сарын 12" */
-export function dayLabel(iso?: string): string {
-  if (!iso) return "Өмнө";
-  const d = new Date(iso);
-  const today = new Date();
-  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((start(today) - start(d)) / 86400000);
-  if (diff === 0) return "Өнөөдөр";
-  if (diff === 1) return "Өчигдөр";
-  const md = `${d.getMonth() + 1}-р сарын ${d.getDate()}`;
-  return d.getFullYear() === today.getFullYear() ? md : `${d.getFullYear()} оны ${md}`;
-}
-
-/** Өдрөөр бүлэглэнэ (шинэ нь эхэнд) */
-export function groupByDay(list: Order[]): { day: string; items: Order[] }[] {
-  const groups: { day: string; items: Order[] }[] = [];
-  for (const o of list) {
-    const day = dayLabel(o.insertedAt);
-    const g = groups.find((x) => x.day === day);
-    if (g) g.items.push(o);
-    else groups.push({ day, items: [o] });
-  }
-  return groups;
-}
 
 interface OrderHistoryProps {
   orders: Order[];
@@ -102,32 +78,17 @@ export function OrderHistory({ orders, userId, onTrack, onRepeat, onNew }: Order
               <SectionTitle>{g.day}</SectionTitle>
               <OrderCard>
                 {g.items.map((o) => {
-                  const Icon = serviceIcon(o.serviceId);
                   const turn = turnOf(o.status, "customer");
+                  const mineToDo = turn.tone === "action";
                   return (
-                    <div key={o.id} className="px-3 py-[11px] space-y-2.5 hover:bg-secondary/40 transition-colors">
-                      <button type="button" onClick={() => onTrack(o.id)} className="w-full flex items-center gap-2.5 text-left">
-                        <RowNumber n={<Icon className="w-4 h-4" strokeWidth={2} />} />
-                        <span className="min-w-0 flex-1 space-y-0.5">
-                          <span className="block text-[14px] leading-[18px] font-semibold truncate">{o.toDetail || o.toAddress}</span>
-                          <span className="block text-[12px] leading-[16px] font-normal text-muted-foreground truncate">{o.fromDetail || o.fromAddress}</span>
-                        </span>
-                        <span className="shrink-0 text-right">
-                          {o.price > 0 && <span className="block text-[14px] leading-[18px] font-bold tabular">{o.price.toLocaleString()} ₮</span>}
-                          <span className="block text-[12px] leading-[16px] font-normal text-muted-foreground tabular">{o.createdAt}</span>
-                        </span>
-                        <ChevronRight aria-hidden className="shrink-0 -mr-1 w-4 h-4 text-muted-foreground" />
-                      </button>
-                      <div className="flex items-center justify-between gap-2 pl-[38px]">
-                        <StatusChip tone={turn.tone}>{turn.tone === "action" ? "Таны ээлж" : turn.label}</StatusChip>
-                        {turn.tone === "action" && (
-                          <button type="button" onClick={() => onTrack(o.id)} className={`shrink-0 min-h-11 px-3.5 rounded-[12px] bg-primary text-primary-foreground text-[13px] leading-[17px] font-bold ${o.id === nextId ? "hv-next" : ""}`}>{turn.label}</button>
-                        )}
-                        {!isActive(o) && (
-                          <button type="button" onClick={() => onRepeat(o)} className={softBtn}><RotateCcw className="w-3.5 h-3.5" /> Дахин захиалах</button>
-                        )}
-                      </div>
-                    </div>
+                    <OrderListRow
+                      key={o.id}
+                      order={o}
+                      onOpen={() => onTrack(o.id)}
+                      chip={<StatusChip tone={turn.tone}>{mineToDo ? "Таны ээлж" : turn.label}</StatusChip>}
+                      action={mineToDo ? <RowAction onClick={() => onTrack(o.id)} next={o.id === nextId}>{turn.label}</RowAction>
+                        : !isActive(o) && <button type="button" onClick={() => onRepeat(o)} className={softBtn}><RotateCcw className="w-3.5 h-3.5" /> Дахин захиалах</button>}
+                    />
                   );
                 })}
               </OrderCard>

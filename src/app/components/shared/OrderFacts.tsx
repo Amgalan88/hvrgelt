@@ -6,7 +6,7 @@ import type { Order } from "./types";
 import { OrderRow, RowNumber } from "./OrderCard";
 import { useDialog } from "./Sheet";
 import { VoicePlayer } from "./VoiceNote";
-import { serviceById, subServiceById } from "../customer/services";
+import { SERVICE_SHORT, serviceById, subServiceById } from "../customer/services";
 
 /** Жижиг зураг. Дарахад бүтэн дэлгэцээр томорно */
 export function PhotoZoom({ src, alt, className = "w-14 h-14 rounded-[12px]" }: { src: string; alt: string; className?: string }) {
@@ -66,10 +66,12 @@ export function OrderFlags({ order }: { order: Order }) {
 }
 
 export function cargoLine(order: Order): string {
+  const id = order.serviceId ?? "";
   return [
-    subServiceById(order.serviceId, order.subServiceId)?.label ?? serviceById(order.serviceId)?.label ?? "Хүргэлт",
-    order.weightKg ? `${order.weightKg} кг хүртэл` : null,
-  ].filter(Boolean).join(" · ");
+    SERVICE_SHORT[id] ?? serviceById(id)?.label ?? "Хүргэлт",
+    subServiceById(id, order.subServiceId)?.label,
+    order.weightKg ? `${order.weightKg} кг` : null,
+  ].filter(Boolean).join(", ");
 }
 
 /** Юу хүргэх вэ: ачаа, анхаарах зүйл, тэмдэглэл, зураг. Захиалагч, хүргэгч, оператор ижил харна */

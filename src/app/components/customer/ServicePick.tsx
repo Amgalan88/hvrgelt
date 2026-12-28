@@ -1,13 +1,6 @@
 import { ServiceThumb } from "./ServiceThumb";
-import { ACTIVE_SERVICES } from "./services";
+import { ACTIVE_SERVICES, SERVICE_SHORT } from "./services";
 import { startingPrice, type Tariff } from "../../lib/pricing";
-
-/** Нэг мөрт багтах богино нэр (бүтэн нэр нь дэлгэц уншигчид) */
-export const SERVICE_SHORT: Record<string, string> = {
-  goods: "20 кг хүртэл ачаа",
-  "goods-heavy": "20 кг-аас дээш ачаа",
-  kids: "Хүүхэд хүргэлт",
-};
 
 /** Юу хүргүүлэх вэ: зэрэгцсэн картуудаас нэгийг сонгоно */
 export function ServicePick({ value, tariff, onPick }: { value: string; tariff: Tariff; onPick: (id: string) => void }) {

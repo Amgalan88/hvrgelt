@@ -42,7 +42,8 @@ export function PayBar({
   amount?: number | null;
   /** Үнэ хараахан гараагүй үед */
   fallback?: string;
-  aside?: { label: string; value: ReactNode };
+  /** icon өгөөгүй бол цаг */
+  aside?: { label: string; value: ReactNode; icon?: ReactNode };
   flush?: boolean;
   children?: ReactNode;
 }) {
@@ -59,8 +60,8 @@ export function PayBar({
           <div className="shrink-0 flex flex-col items-end gap-1">
             <p className="text-[11px] leading-[14px] font-medium text-[var(--pay-muted)]">{aside.label}</p>
             <p className="flex items-center gap-[5px] rounded-[12px] bg-white/10 px-2.5 py-2 text-[14px] leading-[17px] font-semibold tabular">
-              <FlowIcon name="clock" />
-              <span className="min-w-16 text-center">{aside.value}</span>
+              {aside.icon ?? <FlowIcon name="clock" />}
+              <span className={aside.icon ? "" : "min-w-16 text-center"}>{aside.value}</span>
             </p>
           </div>
         )}

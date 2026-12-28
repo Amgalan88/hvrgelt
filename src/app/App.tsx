@@ -456,7 +456,6 @@ function Inner() {
           onAssign={store.assignCourier}
           onMarkPaid={store.markOrderPaid}
           onCancelOrder={store.cancelOrder}
-          onUpdateStatus={() => { }}
           notify={!session.viaAdmin}
           onLogout={requestLogout}
         />
