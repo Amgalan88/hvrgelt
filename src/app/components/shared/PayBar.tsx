@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { FlowIcon } from "./FlowIcon";
 
 /** Секундийг мм:сс, нэг цагаас хэтэрвэл ц:мм:сс */
 export function formatElapsed(sec: number): string {
@@ -31,35 +32,40 @@ export function DeliveryTimer({ since }: { since?: string }) {
 }
 
 /**
- * Бараан төлбөрийн хэсэг: зүүн талд дүн, баруун талд хүргэлтийн цаг эсвэл зай, доор нь үндсэн товч.
+ * Бараан төлбөрийн хэсэг: зүүн талд дүн, баруун талд хүргэлтийн цаг, доор нь үндсэн товч.
+ * flush: дэлгэцийн доод ирмэгт наалдсан хувилбар (хүрээг эцэг элемент нь өгнө).
  */
 export function PayBar({
-  label = "Нийт төлбөр", amount, fallback = "Оператор тогтооно", aside, children,
+  label = "Нийт төлбөр", amount, fallback = "Оператор тогтооно", aside, flush = false, children,
 }: {
   label?: string;
   amount?: number | null;
   /** Үнэ хараахан гараагүй үед */
   fallback?: string;
   aside?: { label: string; value: ReactNode };
+  flush?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-[14px] pay-bar bg-[var(--pay)] text-white p-3 ring-1 ring-white/10">
-      <div className="flex items-start justify-between gap-2.5">
-        <div className="min-w-0">
-          <p className="text-base">{label}</p>
+    <div className={`pay-bar text-white space-y-2.5 ${flush ? "" : "rounded-[18px] bg-[var(--pay)] px-4 pt-3.5 pb-4"}`}>
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-[12px] leading-[15px] font-medium text-[var(--pay-muted)]">{label}</p>
           {amount
-            ? <p className="text-[1.45rem] leading-snug font-extrabold tabular">{amount.toLocaleString()} ₮</p>
-            : <p className="text-lg leading-snug font-bold">{fallback}</p>}
+            ? <p className="text-[28px] leading-[36px] tracking-[-0.03em] font-bold tabular">{amount.toLocaleString()} ₮</p>
+            : <p className="text-[18px] leading-[36px] font-bold">{fallback}</p>}
         </div>
         {aside && (
-          <div className="text-right shrink-0">
-            <p className="text-base">{aside.label}</p>
-            <p className="text-[1.2rem] leading-snug font-bold tabular">{aside.value}</p>
+          <div className="shrink-0 flex flex-col items-end gap-1">
+            <p className="text-[11px] leading-[14px] font-medium text-[var(--pay-muted)]">{aside.label}</p>
+            <p className="flex items-center gap-[5px] rounded-[12px] bg-white/10 px-2.5 py-2 text-[14px] leading-[17px] font-semibold tabular">
+              <FlowIcon name="clock" />
+              <span className="min-w-16 text-center">{aside.value}</span>
+            </p>
           </div>
         )}
       </div>
-      {children && <div className="mt-2.5 space-y-2.5">{children}</div>}
+      {children}
     </div>
   );
 }

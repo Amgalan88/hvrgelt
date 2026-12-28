@@ -76,18 +76,20 @@ function PhonePreview() {
         </div>
         <div className="px-4 pt-1.5 pb-4 space-y-2.5">
           <div className="flex gap-1">
-            {["1. Авах", "2. Хүргэх", "3. Батлах"].map((t, i) => (
-              <span key={t} className={`flex-1 py-1.5 rounded-lg text-center text-xs font-semibold ${i === 0 ? "bg-[#205740] text-white" : "bg-[#e8f0e4] text-[#17291f]"}`}>{t}</span>
+            {["Авах хаяг", "Хүргэх", "Батлах"].map((t, i) => (
+              <span key={t} className={`flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg text-[9px] font-bold whitespace-nowrap ${i === 0 ? "bg-[#205740] text-white" : "bg-[#f8faf5] border border-[#dce5d9] text-[#205740]"}`}>
+                <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[#205740] ${i === 0 ? "bg-[#ddfc8e]" : "bg-[#e4ebe1]"}`}>{i + 1}</span>{t}
+              </span>
             ))}
           </div>
-          <div className="[&_svg]:h-20 text-[#17291f]"><OrderScene kind="pickup" /></div>
+          <OrderScene kind="pickup" />
           <p className="text-lg font-bold leading-tight">Авах хаягаа оруулна уу</p>
           <div className="rounded-xl bg-white px-3 py-2.5 text-xs divide-y divide-black/10">
             <div className="pb-2">
               <p className="font-bold">Авах хаяг</p>
               <p className="mt-1.5 rounded-lg border border-black/10 bg-[#f6f8f2] px-2.5 pt-2 pb-5">Дархан бүсийн карго</p>
             </div>
-            {[["GPS байршил", "Хавсаргасан ✓"], ["Дуут мессеж", "Бичих"]].map(([t, b]) => (
+            {[["GPS байршил", "Хавсаргасан"], ["Дуут мессеж", "Бичих"]].map(([t, b]) => (
               <div key={t} className="flex items-center justify-between py-1.5 last:pb-0">
                 <span className="font-semibold">{t}</span>
                 <span className="rounded-lg bg-[#205740]/10 px-2 py-1.5 font-bold text-[#205740]">{b}</span>

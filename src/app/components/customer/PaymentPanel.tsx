@@ -96,7 +96,7 @@ export function PaymentPanel({ order, createPayment, checkPayment, test = false,
           <button type="button" onClick={() => setAttempt((n) => n + 1)} className={mainBtn}>Дахин оролдох</button>
         ) : null}
         {online && (
-          <button type="button" onClick={checkQpay} disabled={confirming || !intent.paymentId} className="w-full min-h-11 rounded-[10px] bg-white/12 text-white text-base font-bold inline-flex items-center justify-center gap-2 hover:bg-white/20 transition-colors disabled:opacity-60">
+          <button type="button" onClick={checkQpay} disabled={confirming || !intent.paymentId} className="w-full min-h-11 rounded-[16px] bg-white/10 text-white text-[15px] font-bold inline-flex items-center justify-center gap-2 hover:bg-white/20 transition-colors disabled:opacity-60">
             {confirming && <Loader2 className="w-4 h-4 animate-spin" />} Төлсөн, шалгах
           </button>
         )}
@@ -106,15 +106,15 @@ export function PaymentPanel({ order, createPayment, checkPayment, test = false,
 
       {online && (qrSrc || !!intent.banks?.length) && (
         <OrderCard>
-          {intent.test && <p className="pb-2.5 text-[13px] font-bold text-amber-600 dark:text-amber-400">Туршилтын горим: жинхэнэ мөнгө шилжихгүй.</p>}
+          {intent.test && <p className="px-3 py-2.5 text-[13px] font-bold text-amber-600 dark:text-amber-400">Туршилтын горим: жинхэнэ мөнгө шилжихгүй.</p>}
           {qrSrc && (
-            <div className="py-2.5 first:pt-0 last:pb-0 text-center">
+            <div className="px-3 py-3 text-center">
               <img src={qrSrc} alt="Төлбөрийн QR" className="w-48 h-48 mx-auto rounded-[9px] bg-white p-2 border border-border" />
               {intent.invoiceId && <p className="text-[13px] text-muted-foreground mt-1.5">Нэхэмжлэх {intent.invoiceId}</p>}
             </div>
           )}
           {!!intent.banks?.length && (
-            <div className="py-2.5 first:pt-0 last:pb-0">
+            <div className="px-3 py-3">
               <p className="text-base font-bold">Банкны апп-аа сонгоно уу</p>
               <div className="mt-2 grid grid-cols-4 gap-2">
                 {intent.banks.map((b) => (
@@ -135,7 +135,7 @@ export function PaymentPanel({ order, createPayment, checkPayment, test = false,
 
       {!loading && !online && (
         <OrderCard>
-          <OrderRow title="Онлайн төлбөр түр ажиллахгүй байна" action={<a href={`tel:${PHONES[0].tel}`} className={softBtn}>Залгах</a>}>
+          <OrderRow label="Онлайн төлбөр түр ажиллахгүй байна" action={<a href={`tel:${PHONES[0].tel}`} className={softBtn}>Залгах</a>}>
             <span className="text-sm text-muted-foreground">
               {intent?.error && intent.error !== "Онлайн төлбөр түр ажиллахгүй байна." ? `${intent.error} ` : ""}
               Дахин оролдоно уу. Яаралтай бол оператор {PHONES[0].label} руу залгаарай.

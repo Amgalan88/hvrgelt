@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { MapPin, Store, Bookmark, History, LocateFixed, Loader2 } from "lucide-react";
-import { OrderCard, softBtn } from "../shared/OrderCard";
+import { OrderCard, RowNumber, chipBtn, softBtn } from "../shared/OrderCard";
 import { searchLocal, searchMap, type PlaceResult, type PlaceSource } from "../../lib/places";
 import type { LatLng } from "../../lib/geo";
 
@@ -20,8 +20,6 @@ interface AddressSearchProps {
   onMyLocation: () => void;
   locating: boolean;
   geoErr?: string;
-  /** Байршилтай бол үнэ шууд гарна гэдгийг сануулах эсэх */
-  autoPriceHint?: boolean;
   /** Картын доод мөрүүд (дуут мессеж, ачаа) */
   children?: ReactNode;
 }
@@ -33,7 +31,7 @@ const SOURCE_LABEL: Record<PlaceSource, string> = { partner: "Газрууд", s
  * Хаягийн карт: нэг талбар, доор нь GPS мөр.
  * Бичихэд тохирох газрууд гарна; сонгосны дараа ард нь байр, орц, тоотоо үргэлжлүүлж бичнэ.
  */
-export function AddressSearch({ target, value, onChange, candidates, onOpenMap, onMyLocation, locating, geoErr, autoPriceHint, children }: AddressSearchProps) {
+export function AddressSearch({ target, value, onChange, candidates, onOpenMap, onMyLocation, locating, geoErr, children }: AddressSearchProps) {
   const [open, setOpen] = useState(false);
   const [remote, setRemote] = useState<PlaceResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -95,23 +93,28 @@ export function AddressSearch({ target, value, onChange, candidates, onOpenMap, 
 
   return (
     <OrderCard>
-      <div className="pb-2.5">
-        <label htmlFor={`addr-${target}`} className="block text-base font-bold">{isFrom ? "Авах хаяг" : "Хүргэх хаяг"}</label>
+      <div className="px-3 py-2.5 space-y-1.5">
+        <div className="flex items-center gap-2">
+          <RowNumber n={1} />
+          <label htmlFor={`addr-${target}`} className="flex-1 text-[14px] leading-[18px] font-bold">{isFrom ? "Авах хаяг" : "Хүргэх хаяг"}</label>
+          <span className="text-[11px] leading-[14px] font-medium text-muted-foreground">Заавал</span>
+        </div>
         <textarea
           id={`addr-${target}`}
           rows={2}
           maxLength={240}
           autoComplete="off"
+          required
           value={value.addr}
           onChange={(e) => onChange({ addr: e.target.value })}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
-          placeholder={isFrom ? "Байр, орц, тоот эсвэл газрын нэр" : "Хаана, хэнд хүргэх хаяг"}
-          className="mt-1.5 block w-full min-h-[74px] resize-y rounded-[9px] border border-border bg-background p-[9px] text-base leading-[1.45] placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+          placeholder={isFrom ? "Баг, байр, орц, тоот" : "Хаана, хэнд хүргэх хаяг"}
+          className="hv-field block w-full min-h-[62px] resize-none rounded-[12px] border border-[var(--field-border)] bg-input-background px-[11px] py-2.5 text-[14px] leading-[19px] font-medium placeholder:text-muted-foreground placeholder:font-normal focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       {/* Санал болгох жагсаалт */}
       {showList && (
-        <div className="mt-1.5 rounded-[9px] border border-border max-h-[40dvh] overflow-y-auto">
+        <div className="rounded-[12px] border border-border max-h-[40dvh] overflow-y-auto">
           {!query.trim() && isFrom && (
             <button
               onPointerDown={(e) => e.preventDefault()}
@@ -122,6 +125,16 @@ export function AddressSearch({ target, value, onChange, candidates, onOpenMap, 
                 {locating ? <Loader2 className="w-4 h-4 animate-spin" /> : <LocateFixed className="w-4 h-4" />}
               </span>
               <span className="text-sm font-semibold">Миний байршил</span>
+            </button>
+          )}
+          {!query.trim() && (
+            <button
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => { onOpenMap(); setOpen(false); }}
+              className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-secondary/60"
+            >
+              <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"><MapPin className="w-4 h-4" /></span>
+              <span className="text-sm font-semibold">Газрын зураг дээр заах</span>
             </button>
           )}
           {local.map((r) => (
@@ -146,21 +159,22 @@ export function AddressSearch({ target, value, onChange, candidates, onOpenMap, 
 
       </div>
 
-      <div className="py-2.5">
-        <div className="flex items-center justify-between gap-2.5">
-          <p className="text-base font-bold">GPS байршил</p>
-          {/* Илгээгч авах цэг дээрээ байдаг тул шууд GPS; хүргэх цэгийг газрын зураг дээр заана */}
-          <button type="button" onClick={value.pos || !isFrom ? onOpenMap : onMyLocation} disabled={locating} className={softBtn}>
-            {locating ? <><Loader2 className="w-4 h-4 animate-spin" /> Авч байна</> : value.pos ? "Хавсаргасан ✓" : isFrom ? "Байршил авах" : "Цэг заах"}
-          </button>
-        </div>
-        {!value.pos && !locating && (
-          <p className="text-[13px] text-muted-foreground" role="status">
-            {geoErr && <span className="block text-destructive">{geoErr}</span>}
-            {isFrom
-              ? <button type="button" onClick={onOpenMap} className="min-h-8 text-left underline underline-offset-2">Эсвэл газрын зураг дээр заах</button>
-              : autoPriceHint ? "Цэгээ заавал үнэ шууд гарна." : null}
+      <div className="flex items-center gap-[9px] px-3 py-[7px]">
+        <RowNumber n={2} />
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="text-[13px] leading-[17px] font-semibold">{isFrom ? "GPS байршил" : "Газрын зураг дээрх цэг"}</p>
+          <p className="text-[11px] leading-[14px] font-medium text-muted-foreground" role="status">
+            {geoErr && !value.pos && !locating ? <span className="text-destructive">{geoErr}</span> : "Заавал"}
           </p>
+        </div>
+        {value.pos && !locating ? (
+          <button type="button" onClick={onOpenMap} aria-label="Хавсаргасан. Байршлыг засах" className={`${chipBtn} text-[11px] leading-[14px] font-semibold`}>Хавсаргасан</button>
+        ) : (
+          // Илгээгч авах цэг дээрээ байдаг тул шууд GPS; хүргэх цэгийг (эсвэл GPS нээгдээгүй бол) газрын зураг дээр заана
+          <button type="button" onClick={!isFrom || geoErr ? onOpenMap : onMyLocation} disabled={locating} className={softBtn}>
+            {locating ? <Loader2 className="w-[18px] h-[18px] animate-spin" /> : !isFrom || geoErr ? <MapPin className="w-[18px] h-[18px]" strokeWidth={1.75} /> : <LocateFixed className="w-[18px] h-[18px]" strokeWidth={1.75} />}
+            {locating ? "Авч байна" : !isFrom || geoErr ? "Цэг заах" : "Байршил авах"}
+          </button>
         )}
       </div>
 
