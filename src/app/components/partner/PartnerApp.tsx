@@ -1,16 +1,31 @@
-import { ConfirmDialog } from "../shared/ConfirmDialog";
-import { RoleHeader } from "../shared/RoleHeader";
 import { useRef, useState } from "react";
-import { motion } from "motion/react";
-import { Plus, Pencil, Trash2, LogOut, QrCode, Camera, Loader2, Package, Sun, Moon, X, Check } from "lucide-react";
-import type { PartnerProduct } from "../shared/types";
+import { Package, Plus, QrCode } from "lucide-react";
 import type { Partner } from "../customer/partners";
+import { BottomBar, TabBar } from "../shared/Bars";
+import { Switch } from "../shared/Field";
+import { FlowIcon } from "../shared/FlowIcon";
+import { HelpModal, useFirstVisitHelp } from "../shared/HelpGuide";
+import { LogoMark } from "../shared/Logo";
+import { MenuRow } from "../shared/Menu";
+import { OrderCard, RowNumber, mainBtn, quietBtn, titleCls } from "../shared/OrderCard";
+import { PhotoZoom } from "../shared/OrderFacts";
+import { RowAction } from "../shared/OrderListRow";
+import { RoleHeader } from "../shared/RoleHeader";
+import { Spinner } from "../shared/Spinner";
+import type { PartnerProduct } from "../shared/types";
 import { useUser } from "../shared/UserContext";
-import { Logo } from "../shared/Logo";
 import { storePhoto } from "../../lib/photo";
+import { ProductForm, type ProductData } from "./ProductForm";
+
+const PARTNER_HELP_STEPS = [
+  "«Бараа» хэсэгт хүргүүлж болох бараагаа үнэтэй нь нэмнэ.",
+  "Бараа дууссан бол унтраана. Захиалагчид харагдахаа болино.",
+  "«Төлбөр» хэсэгт дансныхаа QR зургийг байршуулна. Барааны төлбөр шууд танд орно.",
+  "Хүргэлтийн төлбөрийг захиалагч тусад нь төлнө.",
+];
 
 interface PartnerAppProps {
-  partner?: Partner & { paymentQrUrl?: string };
+  partner?: Partner;
   products: PartnerProduct[];
   onAddProduct: (data: Omit<PartnerProduct, "id">) => Promise<void>;
   onUpdateProduct: (id: string, data: Partial<Omit<PartnerProduct, "id" | "partnerId">>) => Promise<void>;
@@ -20,313 +35,132 @@ interface PartnerAppProps {
 }
 
 /**
- * Партнёр дэлгүүрийн портал — хүргэлтээр гарах боломжтой барааныхаа
- * жагсаалтыг үнэтэй нь өөрсдөө оруулна. Барааны төлбөрийг газартаа
- * төлөх QR-аа мөн энд байршуулна (хүргэлтийн төлбөр тусдаа).
+ * Дэлгүүр, газрын тал: бараагаа үнэтэй нь өөрөө оруулж, барааны төлбөрөө
+ * авах QR-аа байршуулна (хүргэлтийн төлбөр тусдаа).
  */
 export function PartnerApp({ partner, products, onAddProduct, onUpdateProduct, onDeleteProduct, onSaveQr, onLogout }: PartnerAppProps) {
   const { theme, toggleTheme } = useUser();
   const [tab, setTab] = useState<"products" | "qr">("products");
-
-  const [editing, setEditing] = useState<PartnerProduct | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<PartnerProduct | null>(null);
-
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [unit, setUnit] = useState("ш");
-  const [imageUrl, setImageUrl] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState<{ item?: PartnerProduct } | null>(null);
+  const [helpOpen, setHelpOpen] = useFirstVisitHelp("partner", !!partner);
   const [error, setError] = useState("");
-
-  const imgRef = useRef<HTMLInputElement>(null);
-  const qrRef = useRef<HTMLInputElement>(null);
   const [qrBusy, setQrBusy] = useState(false);
+  const qrRef = useRef<HTMLInputElement>(null);
 
-  function openAdd() {
-    setEditing(null);
-    setName(""); setPrice(""); setUnit("ш"); setImageUrl(undefined);
-    setError("");
-    setAdding(true);
+  if (!partner) {
+    return (
+      <div className="min-h-dvh bg-background text-foreground flex flex-col items-center justify-center gap-3 px-6 text-center">
+        <LogoMark size={48} />
+        <h1 className={titleCls}>Газрын мэдээлэл олдсонгүй</h1>
+        <p className="max-w-[320px] text-[14px] leading-[20px] text-muted-foreground">Энэ дугаар ямар ч газартай холбогдоогүй байна. Админтай холбогдоно уу.</p>
+        <button type="button" onClick={onLogout} className={`${quietBtn} max-w-[320px]`}>Гарах</button>
+      </div>
+    );
   }
 
-  function openEdit(p: PartnerProduct) {
-    setEditing(p);
-    setName(p.name); setPrice(String(p.price)); setUnit(p.unit); setImageUrl(p.imageUrl);
-    setError("");
-    setAdding(true);
-  }
+  const inStock = products.filter((p) => p.inStock).length;
+  const save = (item: PartnerProduct | undefined, data: ProductData) =>
+    item ? onUpdateProduct(item.id, data) : onAddProduct({ partnerId: partner.id, ...data, inStock: true, sort: products.length });
 
-  async function pickImage(file?: File) {
-    if (!file) return;
-    setBusy(true);
-    try {
-      setImageUrl(await storePhoto(file));
-    } catch {
-      setError("Зураг хавсаргахад алдаа гарлаа.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function save() {
-    if (!partner || busy) return;
-    if (!name.trim()) { setError("Барааны нэрээ бичнэ үү."); return; }
-    setBusy(true);
+  async function setStock(p: PartnerProduct, on: boolean) {
     setError("");
     try {
-      const data = {
-        name: name.trim(),
-        price: Math.max(0, parseInt(price, 10) || 0),
-        unit: unit.trim() || "ш",
-        imageUrl,
-        inStock: editing?.inStock ?? true,
-        sort: editing?.sort ?? products.length,
-      };
-      if (editing) await onUpdateProduct(editing.id, data);
-      else await onAddProduct({ partnerId: partner.id, ...data });
-      setAdding(false);
+      await onUpdateProduct(p.id, { inStock: on });
     } catch {
-      setError("Хадгалахад алдаа гарлаа.");
-    } finally {
-      setBusy(false);
+      setError("Хадгалж чадсангүй. Дахин оролдоно уу.");
     }
   }
 
   async function pickQr(file?: File) {
-    if (!file) return;
+    if (!file || qrBusy) return;
     setQrBusy(true);
+    setError("");
     try {
       await onSaveQr(await storePhoto(file));
     } catch {
-      /* алдааг доор харуулна */
+      setError("QR зургаа хадгалж чадсангүй. Дахин оролдоно уу.");
     } finally {
       setQrBusy(false);
     }
   }
 
-  if (!partner) {
-    return (
-      <div className="min-h-dvh bg-background text-foreground flex flex-col items-center justify-center gap-3 px-6 text-center" style={{ fontFamily: "var(--font-body)" }}>
-        <Package className="w-10 h-10 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Таны байгууллагын мэдээлэл олдсонгүй. Админтай холбогдоно уу.</p>
-        <button onClick={onLogout} className="text-sm text-primary underline">Гарах</button>
-      </div>
-    );
+  function show(next: "products" | "qr") {
+    setTab(next);
+    setError("");
+    window.scrollTo({ top: 0 });
   }
 
+  // Бараа байхгүй бол бараа, дараа нь QR: дутуу нэг зүйл рүү нь л заана
+  const needsQr = products.length > 0 && !partner.paymentQrUrl;
+
   return (
-    <div className="min-h-dvh bg-background text-foreground flex flex-col" style={{ fontFamily: "var(--font-body)" }}>
-      <RoleHeader
-        title={`${partner.emoji} ${partner.name}`}
-        subtitle="Партнёр"
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onLogout={onLogout}
-      />
+    <div className="min-h-dvh bg-background text-foreground">
+      <RoleHeader title={partner.name} subtitle={partner.category} theme={theme} onToggleTheme={toggleTheme} onLogout={onLogout} onHelp={() => setHelpOpen(true)} />
 
-      <div className="flex-1 max-w-sm mx-auto w-full px-4 py-4 space-y-4 pb-24">
-        <div className="flex gap-1 bg-secondary/50 p-1 rounded-xl">
-          {([
-            { key: "products", label: `Бараа (${products.length})` },
-            { key: "qr", label: "Төлбөрийн QR" },
-          ] as const).map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`flex-1 py-1.5 rounded-lg text-xs transition-colors ${tab === t.key ? "bg-card text-foreground border border-border" : "text-muted-foreground"}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {tab === "products" && (
+      <main className="max-w-[440px] mx-auto px-6 pt-2 pb-[calc(11rem+env(safe-area-inset-bottom))] space-y-[9px]">
+        {tab === "products" ? (
           <>
-            <div className="bg-primary/10 border border-primary/25 rounded-2xl p-3.5">
-              <p className="text-xs text-foreground/80 leading-relaxed">
-                Хүргэлтээр гарах боломжтой барааныхаа жагсаалтыг үнэтэй нь оруулна уу.
-                Үйлчлүүлэгч эдгээрийг сагсандаа хийж захиална.
-              </p>
-            </div>
-
-            {products.length === 0 ? (
-              <div className="text-center py-10 text-muted-foreground">
-                <Package className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                <p className="text-sm">Бараа оруулаагүй байна</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
+            <h1 className={titleCls}>{products.length ? "Таны бараа" : "Эхний бараагаа нэмээрэй"}</h1>
+            <p className="pb-0.5 text-[14px] leading-[20px] text-muted-foreground">{products.length ? `${products.length} бараанаас ${inStock} нь захиалагчид харагдаж байна.` : "Нэмсэн бараа тань захиалагчид шууд харагдаж, хүргэлтээр захиалагдана."}</p>
+            {error && <p role="alert" className="text-[13px] leading-[18px] font-medium text-destructive">{error}</p>}
+            {needsQr && (
+              <OrderCard>
+                <MenuRow icon={QrCode} label="Төлбөрийн QR дутуу" sub="Байршуулбал барааны төлбөр шууд танд орно." right={<RowAction next onClick={() => show("qr")}>Нэмэх</RowAction>} />
+              </OrderCard>
+            )}
+            {products.length === 0 && <StepList steps={["Барааны нэр, үнээ бичнэ", "Зургийг нь сонгоно", "Захиалагчид шууд харагдана"]} />}
+            {products.length > 0 && (
+              <OrderCard>
                 {products.map((p) => (
-                  <div key={p.id} className="bg-card border border-border rounded-2xl p-3 flex items-center gap-3">
-                    {p.imageUrl ? (
-                      <img src={p.imageUrl} alt="" className="w-14 h-14 rounded-xl object-cover border border-border shrink-0" />
-                    ) : (
-                      <div className="w-14 h-14 rounded-xl bg-secondary flex items-center justify-center shrink-0">
-                        <Package className="w-5 h-5 text-muted-foreground" />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{p.name}</p>
-                      <p className="text-xs text-primary font-mono mt-0.5">₮{p.price.toLocaleString()} / {p.unit}</p>
-                      <button
-                        onClick={() => onUpdateProduct(p.id, { inStock: !p.inStock })}
-                        className={`text-xs mt-1 px-2 py-0.5 rounded-full border ${
-                          p.inStock
-                            ? "bg-green-500/15 border-green-500/30 text-green-500"
-                            : "bg-secondary border-border text-muted-foreground"
-                        }`}
-                      >
-                        {p.inStock ? "Байгаа" : "Дууссан"}
-                      </button>
-                    </div>
-                    <div className="flex flex-col gap-1.5 shrink-0">
-                      <button onClick={() => openEdit(p)} className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors">
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button onClick={() => setDeleteTarget(p)} aria-label="Устгах" className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-destructive hover:border-destructive/40 transition-colors">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                  <div key={p.id} className="flex items-center gap-3 px-3 py-2">
+                    <button type="button" onClick={() => setForm({ item: p })} aria-label={`${p.name} засах`} className={`min-w-0 flex-1 min-h-12 flex items-center gap-2.5 text-left ${p.inStock ? "" : "opacity-55"}`}>
+                      {p.imageUrl ? <img src={p.imageUrl} alt="" className="shrink-0 w-12 h-12 rounded-[12px] object-cover" /> : <span className="shrink-0 w-12 h-12 rounded-[12px] bg-secondary text-primary flex items-center justify-center"><Package className="w-5 h-5" /></span>}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] leading-[18px] font-semibold truncate">{p.name}</span>
+                        <span className="block mt-0.5 text-[12px] leading-[16px] font-normal text-muted-foreground tabular">₮{p.price.toLocaleString()} / {p.unit}{!p.inStock && " · Дууссан"}</span>
+                      </span>
+                    </button>
+                    <Switch on={p.inStock} onChange={(on) => void setStock(p, on)} label={`${p.name} байгаа`} />
                   </div>
                 ))}
-              </div>
+              </OrderCard>
             )}
-
-            <button
-              onClick={openAdd}
-              className="w-full bg-primary text-primary-foreground py-3.5 rounded-2xl flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors"
-              style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
-            >
-              <Plus className="w-4 h-4" /> Бараа нэмэх
-            </button>
+          </>
+        ) : (
+          <>
+            <h1 className={titleCls}>{partner.paymentQrUrl ? "Төлбөрийн QR" : "QR-аа байршуулаарай"}</h1>
+            <p className="pb-0.5 text-[14px] leading-[20px] text-muted-foreground">Захиалагч барааны төлбөрийг энэ QR-аар шууд танд төлнө. Хүргэлтийн төлбөр тусдаа.</p>
+            {error && <p role="alert" className="text-[13px] leading-[18px] font-medium text-destructive">{error}</p>}
+            {partner.paymentQrUrl ? (
+              <OrderCard>
+                <div className="p-4 flex flex-col items-center gap-2">
+                  <PhotoZoom src={partner.paymentQrUrl} alt="Төлбөрийн QR" className="w-56 h-56 rounded-[14px] bg-white" />
+                  <p className="text-[12px] leading-[16px] text-muted-foreground">Дарж томруулаад утсаараа уншуулж шалгаарай.</p>
+                </div>
+              </OrderCard>
+            ) : <StepList steps={["Банкны апп-даа QR-аа нээнэ", "Дэлгэцийн зургийг нь авна", "Доорх товчоор зургаа сонгоно"]} />}
           </>
         )}
+      </main>
 
-        {tab === "qr" && (
-          <div className="space-y-3">
-            <div className="bg-primary/10 border border-primary/25 rounded-2xl p-3.5">
-              <p className="text-xs text-foreground/80 leading-relaxed">
-                Барааны төлбөрийг үйлчлүүлэгч тан дээр төлнө. Энд байршуулсан QR
-                захиалгын дэлгэц дээр харагдана. Хүргэлтийн төлбөр үүнээс тусдаа.
-              </p>
-            </div>
-            <input ref={qrRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickQr(e.target.files?.[0])} />
-            <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-primary" />
-                <p className="text-sm font-medium">Төлбөр хүлээн авах QR</p>
-              </div>
-              {partner.paymentQrUrl ? (
-                <img src={partner.paymentQrUrl} alt="Төлбөрийн QR" className="w-48 h-48 mx-auto rounded-xl bg-white p-2 border border-border" />
-              ) : (
-                <p className="text-xs text-muted-foreground text-center py-6">QR байршуулаагүй байна</p>
-              )}
-              <button
-                onClick={() => qrRef.current?.click()}
-                disabled={qrBusy}
-                className="w-full border border-border py-2.5 rounded-xl text-sm text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                {qrBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
-                {partner.paymentQrUrl ? "QR солих" : "QR байршуулах"}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+      <input ref={qrRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void pickQr(e.target.files?.[0]); e.target.value = ""; }} />
+      <BottomBar above>
+        {tab === "products"
+          ? <button type="button" onClick={() => setForm({})} className={`${mainBtn} ${products.length ? "" : "hv-next"}`}><Plus className="w-5 h-5" /> Бараа нэмэх</button>
+          : <button type="button" onClick={() => qrRef.current?.click()} disabled={qrBusy} className={`${mainBtn} ${partner.paymentQrUrl ? "" : "hv-next"}`}>{qrBusy ? <Spinner className="w-5 h-5" /> : <>{partner.paymentQrUrl ? "QR солих" : "QR байршуулах"} <FlowIcon name="arrow" /></>}</button>}
+      </BottomBar>
+      <TabBar value={tab} onChange={show} items={[{ key: "products", label: "Бараа", icon: Package }, { key: "qr", label: "Төлбөр", icon: QrCode, badge: needsQr ? 1 : 0 }]} />
 
-      {/* Бараа нэмэх / засах */}
-      {adding && (
-        <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onClick={() => setAdding(false)}>
-          <motion.div
-            initial={{ y: 24, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            className="bg-card border border-border rounded-2xl w-full max-w-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-              <h3 className="font-bold" style={{ fontFamily: "var(--font-display)" }}>
-                {editing ? "Бараа засах" : "Бараа нэмэх"}
-              </h3>
-              <button onClick={() => setAdding(false)} className="text-muted-foreground hover:text-foreground">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3">
-              <input ref={imgRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickImage(e.target.files?.[0])} />
-              {imageUrl ? (
-                <div className="relative">
-                  <img src={imageUrl} alt="" className="w-full h-36 object-cover rounded-xl border border-border" />
-                  <button onClick={() => setImageUrl(undefined)} className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => imgRef.current?.click()}
-                  disabled={busy}
-                  className="w-full border border-dashed border-border rounded-xl py-5 flex flex-col items-center gap-1.5 text-muted-foreground hover:border-primary/50 hover:text-foreground transition-colors disabled:opacity-50"
-                >
-                  {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Camera className="w-5 h-5" />}
-                  <span className="text-xs">Барааны зураг</span>
-                </button>
-              )}
-
-              <div>
-                <label className="text-xs text-muted-foreground block mb-1.5">Барааны нэр</label>
-                <input
-                  value={name}
-                  onChange={(e) => { setName(e.target.value); setError(""); }}
-                  placeholder="Сүү 1л"
-                  className="w-full bg-secondary/50 border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary/50"
-                />
-              </div>
-
-              <div className="flex gap-2">
-                <div className="flex-1">
-                  <label className="text-xs text-muted-foreground block mb-1.5">Үнэ (₮)</label>
-                  <input
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value.replace(/[^0-9]/g, ""))}
-                    inputMode="numeric"
-                    placeholder="3500"
-                    className="w-full bg-secondary/50 border border-border rounded-xl px-3 py-2.5 text-sm font-mono focus:outline-none focus:border-primary/50"
-                  />
-                </div>
-                <div className="w-24">
-                  <label className="text-xs text-muted-foreground block mb-1.5">Хэмжих нэгж</label>
-                  <input
-                    value={unit}
-                    onChange={(e) => setUnit(e.target.value)}
-                    placeholder="ш"
-                    className="w-full bg-secondary/50 border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary/50"
-                  />
-                </div>
-              </div>
-
-              {error && <p className="text-xs text-red-400">{error}</p>}
-
-              <button
-                onClick={save}
-                disabled={busy}
-                className="w-full bg-primary text-primary-foreground py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50"
-                style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
-              >
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Хадгалах
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        title="Бараа устгах уу?"
-        body={deleteTarget ? `"${deleteTarget.name}" жагсаалтаас бүрмөсөн устна.` : undefined}
-        confirmLabel="Устгах"
-        onConfirm={() => { if (deleteTarget) void onDeleteProduct(deleteTarget.id); }}
-        onClose={() => setDeleteTarget(null)}
-      />
+      <ProductForm target={form} onSave={save} onDelete={onDeleteProduct} onClose={() => setForm(null)} />
+      <HelpModal open={helpOpen} title="Хэрхэн ашиглах вэ?" steps={PARTNER_HELP_STEPS} onClose={() => setHelpOpen(false)} />
     </div>
+  );
+}
+
+function StepList({ steps }: { steps: string[] }) {
+  return (
+    <OrderCard>
+      {steps.map((t, i) => <div key={t} className="flex items-center gap-2.5 px-3 py-3"><RowNumber n={i + 1} /><p className="text-[14px] leading-[18px] font-semibold">{t}</p></div>)}
+    </OrderCard>
   );
 }

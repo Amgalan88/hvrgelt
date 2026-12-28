@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Bike, Phone } from "lucide-react";
 import type { CourierUser, Order } from "../shared/types";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
@@ -8,7 +8,7 @@ import { OrderCard, OrderNotice, OrderRow, RowNumber, mainBtn, quietBtn, softBtn
 import { AddressRows, OrderFacts } from "../shared/OrderFacts";
 import { RowAction } from "../shared/OrderListRow";
 import { DeliveryTimer } from "../shared/PayBar";
-import { Sheet } from "../shared/Sheet";
+import { Sheet, useLast } from "../shared/Sheet";
 import { Spinner } from "../shared/Spinner";
 import { turnOf } from "../shared/orderStatus";
 import { PRESENCE_LABEL, type Presence } from "../../lib/courierPresence";
@@ -35,12 +35,9 @@ interface OrderPanelProps {
 
 /** Нэг захиалга: хийх ажил нь дээр эсвэл доод ирмэгт, мэдээлэл нь голд */
 export function OrderPanel(p: OrderPanelProps) {
-  // Хаагдах хөдөлгөөний үед агуулга алга болохгүй
-  const last = useRef<Pick<OrderPanelProps, "order" | "candidates">>({ order: null, candidates: [] });
-  if (p.order) last.current = { order: p.order, candidates: p.candidates };
-  const { order, candidates } = last.current;
-  if (!order) return null;
-  return <Panel key={order.id} {...p} order={order} candidates={candidates} open={!!p.order} />;
+  const [last, key] = useLast(p.order && { order: p.order, candidates: p.candidates });
+  if (!last) return null;
+  return <Panel key={key} {...p} {...last} open={!!p.order} />;
 }
 
 function Panel({ order: o, open, candidates, onClose, onSetPrice, onAssign, onMarkPaid, onCancel }: Omit<OrderPanelProps, "order"> & { order: Order; open: boolean }) {

@@ -45,6 +45,21 @@ export function useDialog(open: boolean, onClose: () => void) {
   return ref;
 }
 
+/**
+ * Цонхны агуулга: хаагдах хөдөлгөөний үед сүүлийнх нь үлдэнэ. Хоёр дахь утга нь
+ * нээх бүрд өөрчлөгддөг key тул маягт шинээр эхэлнэ.
+ */
+export function useLast<T>(value: T | null | undefined): [T | null, number] {
+  const ref = useRef<{ last: T | null; open: boolean; n: number }>({ last: null, open: false, n: 0 });
+  const open = value != null;
+  if (open) {
+    if (!ref.current.open) ref.current.n += 1;
+    ref.current.last = value;
+  }
+  ref.current.open = open;
+  return [ref.current.last, ref.current.n];
+}
+
 /** Дугуй 42px товч: буцах, хаах, цэс */
 export const roundBtn =
   "shrink-0 w-[42px] h-[42px] rounded-full bg-card text-foreground flex items-center justify-center hover:bg-secondary transition-colors";

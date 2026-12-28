@@ -11,8 +11,9 @@ import { SuperadminApp } from "./components/superadmin/SuperadminApp";
 import { PartnerApp } from "./components/partner/PartnerApp";
 import { RoleSwitcher, ViewAsBar } from "./components/superadmin/RoleSwitcher";
 import { LoadingScreen } from "./components/shared/Spinner";
-import { LogOut } from "lucide-react";
-import { Logo } from "./components/shared/Logo";
+import { ConfirmDialog } from "./components/shared/ConfirmDialog";
+import { LogoMark } from "./components/shared/Logo";
+import { mainBtn, quietBtn, titleCls } from "./components/shared/OrderCard";
 import { InstallPrompt } from "./components/shared/InstallPrompt";
 import { signOutSession } from "./lib/authApi";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
@@ -22,7 +23,6 @@ import { ACTIVE_STATUSES } from "./components/shared/types";
 import { supabase } from "./lib/supabase";
 import { Landing, type LegalKey } from "./components/landing/Landing";
 import { LegalPage } from "./components/landing/LegalPage";
-import { motion, AnimatePresence } from "motion/react";
 
 interface Session {
   role: UserRole;
@@ -282,38 +282,12 @@ function Inner() {
   // Профайл татаж байна / татаж чадсангүй
   if (needsProfile(session) && profileState !== "ready") {
     if (profileState === "checking") return <LoadingScreen />;
-    return (
-      <div className="min-h-dvh bg-background text-foreground flex flex-col items-center justify-center gap-4 px-8 text-center">
-        <Logo />
-        <div>
-          <p className="text-lg font-bold">Холбогдож чадсангүй</p>
-          <p className="text-sm text-muted-foreground mt-1">Интернэт холболтоо шалгаад дахин оролдоно уу.</p>
-        </div>
-        <button
-          onClick={() => loadProfile(session.id)}
-          className="w-full max-w-xs bg-primary text-primary-foreground py-3.5 rounded-2xl font-bold hover:bg-primary/90 transition-colors"
-        >
-          Дахин оролдох
-        </button>
-        <button onClick={doLogout} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-          Өөр дугаараар нэвтрэх
-        </button>
-      </div>
-    );
+    return <RetryScreen onRetry={() => void loadProfile(session.id)} onLogout={doLogout} />;
   }
 
   // Logged-in screens need DB data — show a loading screen until it arrives
   if (store.loading || (needsPhone(session) && (phoneGate === "unknown" || phoneGate === "error"))) {
-    if (phoneGate === "error") {
-      return (
-        <div className="min-h-dvh bg-background text-foreground flex flex-col items-center justify-center gap-4 px-8 text-center">
-          <Logo />
-          <p className="text-sm text-muted-foreground">Утасны баталгаажуулалтыг шалгаж чадсангүй.</p>
-          <button onClick={() => { setPhoneGate("unknown"); setPhoneTry((n) => n + 1); }} className="text-sm text-primary font-semibold">Дахин оролдох</button>
-          <button onClick={doLogout} className="text-sm text-muted-foreground">Гарах</button>
-        </div>
-      );
-    }
+    if (phoneGate === "error") return <RetryScreen onRetry={() => { setPhoneGate("unknown"); setPhoneTry((n) => n + 1); }} onLogout={doLogout} />;
     return <LoadingScreen />;
   }
 
@@ -500,41 +474,36 @@ function Inner() {
           <PhoneGate
             phone={session.phone}
             onLogout={doLogout}
+            onBack={() => setVerifySheet(false)}
             onDone={(phone) => { markPhoneVerified(phone); setVerifySheet(false); }}
           />
         </div>
       )}
 
-      <AnimatePresence>
-        {confirmLogout && (
-          <motion.div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center px-6" style={{ fontFamily: "var(--font-body)" }}
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <motion.div className="bg-card border border-border rounded-2xl w-full max-w-xs p-6 text-center"
-              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} transition={{ type: "spring", damping: 25, stiffness: 300 }}>
-              <div className="w-12 h-12 rounded-full bg-destructive/15 border border-destructive/30 flex items-center justify-center mx-auto mb-4">
-                <LogOut className="w-5 h-5 text-destructive" />
-              </div>
-              <p className="font-bold mb-1" style={{ fontFamily: "var(--font-display)" }}>Гарахдаа итгэлтэй байна уу?</p>
-              <p className="text-sm text-muted-foreground mb-5">Та дахин нэвтрэх шаардлагатай болно.</p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setConfirmLogout(false)}
-                  className="flex-1 border border-border py-2.5 rounded-xl text-sm hover:bg-secondary/50 transition-colors"
-                >
-                  Болих
-                </button>
-                <button
-                  onClick={doLogout}
-                  className="flex-1 bg-destructive text-white py-2.5 rounded-xl text-sm hover:bg-destructive/90 transition-colors"
-                >
-                  Гарах
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ConfirmDialog
+        open={confirmLogout}
+        title="Гарахдаа итгэлтэй байна уу?"
+        body="Дараа нь утас, нууц үгээрээ дахин нэвтэрнэ."
+        confirmLabel="Гарах"
+        onConfirm={doLogout}
+        onClose={() => setConfirmLogout(false)}
+      />
     </>
+  );
+}
+
+/** Сервертэй холбогдож чадаагүй үеийн дэлгэц */
+function RetryScreen({ onRetry, onLogout }: { onRetry: () => void; onLogout: () => void }) {
+  return (
+    <div className="min-h-dvh bg-background text-foreground flex flex-col items-center justify-center px-6">
+      <div className="w-full max-w-[392px] space-y-3 text-center">
+        <div className="flex justify-center"><LogoMark size={48} /></div>
+        <h1 className={titleCls}>Холбогдож чадсангүй</h1>
+        <p className="pb-2 text-[14px] leading-[20px] text-muted-foreground">Интернэтээ шалгаад дахин оролдоно уу.</p>
+        <button type="button" onClick={onRetry} className={`${mainBtn} hv-next`}>Дахин оролдох</button>
+        <button type="button" onClick={onLogout} className={quietBtn}>Өөр дугаараар нэвтрэх</button>
+      </div>
+    </div>
   );
 }
 

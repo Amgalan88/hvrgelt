@@ -1,6 +1,6 @@
 // Утасны талбар + Verify.MN: хэрэглэгч кодоо өөрийн утаснаасаа 144773 руу SMS-ээр илгээнэ.
 import { useEffect, useRef, useState } from "react";
-import { Loader2, MessageSquare, Smartphone } from "lucide-react";
+import { ArrowLeft, Loader2, MessageSquare, Smartphone } from "lucide-react";
 import { authSetPhone } from "../../lib/authApi";
 import { normalizePhone } from "../../lib/phone";
 import { supabase } from "../../lib/supabase";
@@ -9,7 +9,7 @@ import { FlowIcon } from "../shared/FlowIcon";
 import { Logo } from "../shared/Logo";
 import { MenuRow } from "../shared/Menu";
 import { OrderCard, OrderNotice, OrderRow, mainBtn, quietBtn, softBtn, titleCls } from "../shared/OrderCard";
-import { Sheet } from "../shared/Sheet";
+import { Sheet, roundBtn } from "../shared/Sheet";
 
 export type PhonePurpose = "signup" | "reset" | "phone";
 
@@ -219,24 +219,30 @@ export function PhoneGate({
   phone,
   onDone,
   onLogout,
+  onBack,
   title = "Утасны дугаараа баталгаажуулна уу",
   body = "Захиалга, хүргэлт таны дугаар дээр очно. Нэг удаа баталгаажуулна.",
 }: {
   phone: string;
   onDone: (phone: string) => void;
   onLogout: () => void;
+  /** Дараа баталгаажуулж болох үед: өмнөх дэлгэц рүү буцна */
+  onBack?: () => void;
   title?: string;
   body?: string;
 }) {
   const { value, setValue, error, saving, round, save } = usePhoneSave(phone, onDone, true);
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] max-w-[440px] mx-auto w-full">
-      <Logo size="sm" />
-      <h1 className={`${titleCls} mt-8`}>{title}</h1>
+      <div className="h-[50px] flex items-center gap-3">
+        {onBack && <button type="button" onClick={onBack} aria-label="Буцах" className={roundBtn}><ArrowLeft className="w-5 h-5" /></button>}
+        <Logo size="sm" />
+      </div>
+      <h1 className={`${titleCls} mt-4`}>{title}</h1>
       <p className="text-[14px] leading-[20px] text-muted-foreground mt-2 mb-6">{body}</p>
       <PhoneVerify key={round} purpose="phone" phone={value} onPhone={setValue} onVerified={(id) => void save(id)} />
       <SaveNote saving={saving} error={error} />
-      <button type="button" onClick={onLogout} className={`${quietBtn} mt-auto`}>Гарах</button>
+      {!onBack && <button type="button" onClick={onLogout} className={`${quietBtn} mt-auto`}>Гарах</button>}
     </div>
   );
 }

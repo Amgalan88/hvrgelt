@@ -32,8 +32,8 @@ const FACTS: { icon: LucideIcon; title: string; body: string }[] = [
 ];
 
 const STEPS = [
-  { title: "Хаягаа оруулна", body: "Юу, хаанаас, хаашаа хүргэхээ хоёр алхмаар оруулна. Газрын зураг дээр цэгээ заавал хүргэгч шууд олно." },
-  { title: "Үнээ зөвшөөрнө", body: "Оператор үнийг тогтооно. Та апп дээрээ зөвшөөрч төлбөрөө хийнэ." },
+  { title: "Хаягаа оруулна", body: "Хаанаас, хаашаа хүргэхээ бичээд газрын зурагт цэгээ заана. Хүргэгч шууд олж ирнэ." },
+  { title: "Үнээ зөвшөөрнө", body: "20 кг хүртэл ачааны үнэ шууд гарна. Бусад ачаанд оператор үнээ илгээнэ. Зөвшөөрөөд апп дотроо төлнө." },
   { title: "Хүргэгч ирнэ", body: "Чөлөөтэй хүргэгч томилогдож ачааг авна. Хаана явааг газрын зураг дээр харна." },
   { title: "Хүлээн авна", body: "Хүргэгдсэний дараа хүргэгчээ үнэлж, санал хүсэлтээ үлдээнэ." },
 ];
@@ -41,7 +41,7 @@ const STEPS = [
 const COURIER_NEEDS: { icon: LucideIcon; text: string }[] = [
   { icon: Bike, text: "Явган, дугуй, мопед, мотоцикл эсвэл машин" },
   { icon: Smartphone, text: "Интернэттэй ухаалаг утас" },
-  { icon: IdCard, text: "Цээж зураг, үнэмлэх — моторт хэрэгсэлд жолооны үнэмлэх" },
+  { icon: IdCard, text: "Цээж зураг, үнэмлэх. Мотортой бол жолооны үнэмлэх" },
 ];
 
 function FacebookIcon() {
@@ -63,8 +63,8 @@ function InstagramIcon() {
 /** Апп-ын жинхэнэ эхний дэлгэцийн жижигрүүлсэн загвар — hero-д бүтээгдэхүүнээ харуулна */
 function PhonePreview() {
   return (
-    <div className="relative ml-auto w-[280px] rounded-2xl bg-[#0c1310] p-[10px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] ring-1 ring-white/10" aria-hidden>
-      <div className="rounded-2xl overflow-hidden bg-[#f6f8f2] text-[#17291f]">
+    <div className="relative ml-auto w-[280px] rounded-[30px] bg-[#0c1310] p-[10px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] ring-1 ring-white/10" aria-hidden>
+      <div className="rounded-[21px] overflow-hidden bg-[#f6f8f2] text-[#17291f]">
         <div className="flex items-center justify-between px-5 pt-3 pb-1 text-xs font-semibold">
           <span>9:41</span>
           <span className="w-16 h-4 rounded-full bg-[#0c1310]" />
@@ -112,7 +112,7 @@ function CallButton() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full min-h-12 rounded-2xl border border-white/25 bg-white/10 hover:bg-white/20 flex items-center justify-center gap-2 font-bold text-base transition-colors"
+        className="w-full min-h-12 rounded-[16px] border border-white/25 bg-white/10 hover:bg-white/20 flex items-center justify-center gap-2 font-bold text-base transition-colors"
       >
         <Phone className="w-5 h-5 text-[var(--lime)]" /> Залгах
       </button>
@@ -122,7 +122,7 @@ function CallButton() {
             <a
               key={p.tel}
               href={`tel:${p.tel}`}
-              className="min-h-11 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center font-bold tabular text-base hover:bg-white/20"
+              className="min-h-11 rounded-[16px] bg-white/10 border border-white/20 flex items-center justify-center font-bold tabular text-base hover:bg-white/20"
             >
               {p.label}
             </a>
@@ -207,7 +207,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
           <div className="absolute inset-0 hidden md:block" style={{ background: "linear-gradient(90deg, #0c1310 0%, rgba(12,19,16,0.55) 30%, rgba(12,19,16,0.12) 65%), linear-gradient(180deg, rgba(12,19,16,0.75) 0%, rgba(12,19,16,0) 22%, rgba(12,19,16,0) 75%, rgba(12,19,16,0.7) 100%)" }} />
         </div>
 
-        <div className="relative max-w-6xl mx-auto px-5 md:px-8">
+        <div className="relative max-w-6xl mx-auto px-6 md:px-8">
           <nav className="flex items-center justify-between pt-5 pb-3 md:py-5">
             <Logo textColor="#fff" />
             <div className="flex items-center gap-2 md:gap-6">
@@ -217,7 +217,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
               <button
                 type="button"
                 onClick={() => onStart("customer")}
-                className="min-h-11 text-sm font-semibold bg-white text-[#17291f] hover:bg-white/90 px-4 rounded-2xl transition-colors"
+                className="min-h-11 text-sm font-semibold bg-white text-[#17291f] hover:bg-white/90 px-4 rounded-[16px] transition-colors"
               >
                 {hasSession ? "Апп руу" : "Нэвтрэх"}
               </button>
@@ -227,7 +227,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
           <div className="md:hidden">
             <EdgeScroll>
               {([["#services", "Үйлчилгээ"], ["#how", "Хэрхэн ажилладаг"], ["#couriers", "Хүргэгч болох"]] as const).map(([href, label]) => (
-                <a key={href} href={href} className="shrink-0 min-h-11 inline-flex items-center text-sm font-medium text-white pr-2.5">{label}</a>
+                <a key={href} href={href} className="shrink-0 min-h-11 inline-flex items-center text-[13px] font-medium text-white pr-1.5">{label}</a>
               ))}
             </EdgeScroll>
           </div>
@@ -251,7 +251,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
                 <span style={{ color: "var(--lime)" }}>Дархандаа.</span>
               </h1>
               <p className="text-white/85 text-base md:text-lg leading-relaxed max-w-md">
-                Жижиг илгээмж, том ачаа, хүүхдийн хүргэлт — нэг апп-аас захиалж, хүргэгчээ газрын зураг дээр хянаарай.
+                Жижиг илгээмж, том ачаа, хүүхдийн хүргэлтээ нэг апп-аас захиалж, хүргэгчээ газрын зураг дээр хянаарай.
               </p>
 
               <div className="flex flex-col items-start gap-1 max-w-md w-full">
@@ -259,7 +259,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
                   type="button"
                   whileTap={{ scale: 0.98 }}
                   onClick={() => onStart("customer")}
-                  className="w-full h-14 min-h-14 bg-[var(--lime)] text-[var(--lime-foreground)] rounded-2xl flex items-center justify-center gap-2 font-bold text-base hover:brightness-105 transition"
+                  className="hv-next [--hint:var(--lime)] w-full h-14 min-h-14 bg-[var(--lime)] text-[var(--lime-foreground)] rounded-[16px] flex items-center justify-center gap-2 font-bold text-base hover:brightness-105 transition"
                 >
                   {hasSession ? "Үргэлжлүүлэх" : "Захиалга өгөх"} <ArrowRight className="w-5 h-5" />
                 </motion.button>
@@ -294,7 +294,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
 
       {/* ── Давуу тал ── */}
       <section className="border-b border-border">
-        <div className="max-w-6xl mx-auto px-5 md:px-8 grid grid-cols-2 md:grid-cols-4">
+        <div className="max-w-6xl mx-auto px-6 md:px-8 grid grid-cols-2 md:grid-cols-4">
           {FACTS.map(({ icon: Icon, title, body }, i) => (
             <div
               key={title}
@@ -310,7 +310,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
         </div>
       </section>
 
-      <main className="max-w-6xl mx-auto px-5 md:px-8">
+      <main className="max-w-6xl mx-auto px-6 md:px-8">
         {/* ── Үйлчилгээ ── */}
         <section id="services" className="py-12 md:py-20 scroll-mt-4">
           <SectionHead title="Юу хүргүүлэх вэ?" body="Үйлчилгээгээ сонгоход тохирох хүргэгч томилогдоно." />
@@ -378,7 +378,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
         {/* ── Хүргэгч болох ── */}
         {!hasSession && (
           <section id="couriers" className="py-4 md:py-8 scroll-mt-4">
-            <div className="rounded-2xl bg-[#173d2e] text-white p-6 md:p-12 grid md:grid-cols-2 gap-8 md:gap-12 md:items-center">
+            <div className="rounded-[22px] bg-[#173d2e] text-white p-6 md:p-12 grid md:grid-cols-2 gap-8 md:gap-12 md:items-center">
               <div>
                 <h2 className="text-white mt-2" style={{ fontWeight: 700, fontSize: "clamp(1.6rem, 3.6vw, 2.25rem)", lineHeight: 1.12, letterSpacing: "-0.025em", textWrap: "balance" }}>
                   Чөлөөт цагаараа хүргэлт хийж орлого ол
@@ -391,14 +391,14 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
                 <ul className="divide-y divide-white/10">
                   {COURIER_NEEDS.map(({ icon: Icon, text }) => (
                     <li key={text} className="flex items-center gap-3.5 py-3 text-base text-white/90">
-                      <Icon className="w-5 h-5 text-[#ff8a5c] shrink-0" aria-hidden /> {text}
+                      <Icon className="w-5 h-5 text-[var(--lime)] shrink-0" aria-hidden /> {text}
                     </li>
                   ))}
                 </ul>
                 <button
                   type="button"
                   onClick={() => onStart("courier")}
-                  className="mt-5 w-full md:w-auto inline-flex items-center justify-center gap-2 min-h-14 bg-white text-[#17291f] font-bold px-6 rounded-2xl hover:bg-white/90 transition-colors"
+                  className="mt-5 w-full md:w-auto inline-flex items-center justify-center gap-2 min-h-14 bg-white text-[#17291f] font-bold px-6 rounded-[16px] hover:bg-white/90 transition-colors"
                 >
                   Хүргэгчээр бүртгүүлэх <ArrowRight className="w-4 h-4" />
                 </button>
@@ -432,17 +432,17 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
 
       {/* ── Footer ── */}
       <footer className="bg-[#0c1310] text-white/75">
-        <div className="max-w-6xl mx-auto px-5 md:px-8 py-10 grid gap-x-6 gap-y-8 grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="max-w-6xl mx-auto px-6 md:px-8 py-10 grid gap-x-6 gap-y-8 grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr]">
           <div className="space-y-4 col-span-2 md:col-span-1">
             <Logo textColor="#fff" />
-            <p className="text-sm leading-relaxed max-w-xs">Дархан хотын хүргэлтийн платформ. Үйлчлүүлэгч, хүргэгч, дэлгүүрүүдийг нэг дор холбоно.</p>
+            <p className="text-sm leading-relaxed max-w-xs">Дархан хотын хүргэлтийн платформ. Захиалагч, хүргэгч, дэлгүүрүүдийг нэг дор холбоно.</p>
             <div className="flex items-center gap-2">
               <a href={SOCIAL.facebook} target="_blank" rel="noreferrer" aria-label="Facebook"
-                className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center hover:bg-white/20 hover:text-white transition-colors">
+                className="w-11 h-11 rounded-[16px] bg-white/10 flex items-center justify-center hover:bg-white/20 hover:text-white transition-colors">
                 <FacebookIcon />
               </a>
               <a href={SOCIAL.instagram} target="_blank" rel="noreferrer" aria-label="Instagram"
-                className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center hover:bg-white/20 hover:text-white transition-colors">
+                className="w-11 h-11 rounded-[16px] bg-white/10 flex items-center justify-center hover:bg-white/20 hover:text-white transition-colors">
                 <InstagramIcon />
               </a>
             </div>
@@ -468,7 +468,7 @@ export function Landing({ hasSession, onStart, onLegal, tariff = null }: Landing
           </div>
         </div>
         <div className="border-t border-white/10">
-          <div className="max-w-6xl mx-auto px-5 md:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-sm text-white/75">
+          <div className="max-w-6xl mx-auto px-6 md:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-sm text-white/75">
             <span>© {year} {COMPANY} · {SITE}. Бүх эрх хуулиар хамгаалагдсан.</span>
             <button type="button" onClick={() => onLegal("contact")} className="min-h-11 font-normal text-sm hover:text-white">Холбоо барих</button>
           </div>
