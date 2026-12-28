@@ -1,123 +1,138 @@
-import { useUndo } from "../shared/Undo";
-import { storePhoto } from "../../lib/photo";
-import { authChange } from "../../lib/authApi";
-import { passwordProblem } from "../../../../server/password";
-import { PhoneManage } from "../auth/PhoneVerify";
-import { useState, useEffect, useRef, type FormEvent } from "react";
-import { Home, Briefcase, MapPin, Plus, Trash2, Pencil, Moon, Sun, X, Lock, Bell, BellOff, CheckCircle, Phone, Camera } from "lucide-react";
-import { PHONES, WORK_HOURS } from "../../lib/contact";
-import { useUser, type SavedAddress, type AccentColor } from "../shared/UserContext";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AnimatePresence } from "motion/react";
+import { Briefcase, Camera, Home, Lock, LogOut, MapPin, Moon, Plus, Trash2, type LucideIcon } from "lucide-react";
+import { Field, Switch, fieldCls } from "../shared/Field";
+import { FlowIcon } from "../shared/FlowIcon";
+import { MenuRow, SectionTitle } from "../shared/Menu";
+import { OrderCard, OrderRow, mainBtn, softBtn, subBtn } from "../shared/OrderCard";
 import { PasswordField } from "../shared/PasswordField";
 import { PatternLock } from "../shared/PatternLock";
-import { pushConfigured, pushSupported, notificationPermission, subscribeToPush, unsubscribeFromPush, isSubscribed } from "../../lib/push";
+import { PushRow } from "../shared/PushToggle";
+import { Sheet } from "../shared/Sheet";
+import { Spinner } from "../shared/Spinner";
+import { useUndo } from "../shared/Undo";
+import { useUser, type SavedAddress, type AccentColor } from "../shared/UserContext";
+import { PhoneManage } from "../auth/PhoneVerify";
+import { LocationPicker } from "./LocationPicker";
+import { authChange } from "../../lib/authApi";
+import type { LatLng } from "../../lib/geo";
+import { storePhoto } from "../../lib/photo";
+import { passwordProblem } from "../../../../server/password";
 
-const ACCENT_SWATCHES: { key: AccentColor; label: string; color: string }[] = [
+const ACCENTS: { key: AccentColor; label: string; color: string }[] = [
   { key: "green", label: "Ногоон", color: "#205740" },
   { key: "orange", label: "Улбар шар", color: "#ff6028" },
   { key: "blue", label: "Хөх", color: "#3b82f6" },
-  { key: "violet", label: "Ягаан час", color: "#a855f7" },
+  { key: "violet", label: "Ягаан", color: "#a855f7" },
 ];
 
-const ICON_MAP = {
-  home: { icon: Home, label: "Гэр", color: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
-  work: { icon: Briefcase, label: "Ажил", color: "text-purple-400", bg: "bg-purple-500/10 border-purple-500/20" },
-  other: { icon: MapPin, label: "Бусад", color: "text-orange-400", bg: "bg-orange-500/10 border-orange-500/20" },
+const ADDRESS_KIND: Record<SavedAddress["icon"], { icon: LucideIcon; label: string }> = {
+  home: { icon: Home, label: "Гэр" },
+  work: { icon: Briefcase, label: "Ажил" },
+  other: { icon: MapPin, label: "Бусад" },
 };
+const KINDS = Object.keys(ADDRESS_KIND) as SavedAddress["icon"][];
+const fullText = (a: SavedAddress) => [a.address, a.detail].filter(Boolean).join(", ");
 
-interface AddAddressModalProps {
-  initial?: SavedAddress;
-  onClose: () => void;
-  onSave: (a: Omit<SavedAddress, "id">) => void;
-}
+/** Хаяг нэмэх, засах. Цэгтэй бол захиалахад байршил нь өөрөө бөглөгдөнө */
+function AddressSheet({ value, onClose }: { value: SavedAddress | "new" | null; onClose: () => void }) {
+  const { savedAddresses, addAddress, updateAddress, removeAddress, replaceAddresses } = useUser();
+  const { offerUndo } = useUndo();
+  const editing = value && value !== "new" ? value : null;
+  const [kind, setKind] = useState<SavedAddress["icon"]>("home");
+  const [label, setLabel] = useState("");
+  const [address, setAddress] = useState("");
+  const [pos, setPos] = useState<LatLng | undefined>();
+  const [mapOpen, setMapOpen] = useState(false);
+  useEffect(() => {
+    if (!value) return;
+    // Шинэ хаягт гэр, ажлаас хараахан хадгалаагүйг нь санал болгоно
+    const free = KINDS.find((k) => k === "other" || !savedAddresses.some((a) => a.icon === k)) ?? "other";
+    setKind(editing?.icon ?? free);
+    setLabel(editing?.label ?? (free === "other" ? "" : ADDRESS_KIND[free].label));
+    setAddress(editing ? fullText(editing) : "");
+    setPos(editing?.pos);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  const ready = !!label.trim() && !!address.trim();
 
-function AddAddressModal({ initial, onClose, onSave }: AddAddressModalProps) {
-  const [label, setLabel] = useState(initial?.label ?? "");
-  const [address, setAddress] = useState(initial?.address ?? "");
-  const [detail, setDetail] = useState(initial?.detail ?? "");
-  const [icon, setIcon] = useState<"home" | "work" | "other">(initial?.icon ?? "other");
+  function pickKind(k: SavedAddress["icon"]) {
+    setKind(k);
+    if (!label.trim() || KINDS.some((x) => ADDRESS_KIND[x].label === label)) setLabel(k === "other" ? "" : ADDRESS_KIND[k].label);
+  }
+
+  function save() {
+    if (!ready) return;
+    const data = { label: label.trim(), address: address.trim(), detail: "", icon: kind, pos };
+    if (editing) updateAddress(editing.id, data);
+    else addAddress(data);
+    onClose();
+  }
+
+  function remove() {
+    if (!editing) return;
+    const prev = savedAddresses;
+    removeAddress(editing.id);
+    onClose();
+    offerUndo(`«${editing.label}» хаяг устгагдлаа`, () => replaceAddresses(prev));
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold" style={{ fontFamily: "var(--font-display)" }}>{initial ? "Хаяг засах" : "Хаяг нэмэх"}</h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Icon type */}
-        <div className="flex gap-2">
-          {(Object.entries(ICON_MAP) as [SavedAddress["icon"], typeof ICON_MAP.home][]).map(([key, cfg]) => {
-            const Icon = cfg.icon;
+    <>
+      <Sheet
+        open={!!value}
+        onClose={onClose}
+        title={editing ? "Хаяг засах" : "Хаяг нэмэх"}
+        subtitle="Захиалахдаа дахин бичихгүй, жагсаалтаас сонгоно"
+        footer={
+          <div className="flex gap-2">
+            {editing && <button type="button" onClick={remove} aria-label="Хаяг устгах" className={`${subBtn} text-destructive`}><Trash2 className="w-5 h-5" /></button>}
+            <button type="button" onClick={save} disabled={!ready} className={`${mainBtn} ${ready ? "hv-next" : ""}`}>Хадгалах</button>
+          </div>
+        }
+      >
+        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Хаягийн төрөл">
+          {KINDS.map((k) => {
+            const { icon: Icon, label: name } = ADDRESS_KIND[k];
+            const on = kind === k;
             return (
-              <button
-                key={key}
-                onClick={() => setIcon(key)}
-                className={`flex-1 flex flex-col items-center gap-1 py-2.5 rounded-xl border transition-all ${icon === key ? `${cfg.bg} border-opacity-100` : "border-border"}`}
-              >
-                <Icon className={`w-4 h-4 ${icon === key ? cfg.color : "text-muted-foreground"}`} />
-                <span className={`text-xs ${icon === key ? cfg.color : "text-muted-foreground"}`}>{cfg.label}</span>
+              <button key={k} type="button" role="radio" aria-checked={on} onClick={() => pickKind(k)} className={`min-h-12 rounded-[12px] text-[14px] leading-[18px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${on ? "bg-primary text-primary-foreground" : "bg-card border border-border"}`}>
+                <Icon className="w-4 h-4" /> {name}
               </button>
             );
           })}
         </div>
-
-        <div className="space-y-2.5">
-          <div>
-            <label className="text-xs text-muted-foreground block mb-1">Нэр (жш: Гэр, Ажил, Эмээ)</label>
-            <input
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder="Гэр"
-              className="w-full bg-input-background border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary/50 transition-colors"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-muted-foreground block mb-1">Хаяг</label>
-            <input
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="Шинэ Дархан, 5-р хороолол"
-              className="w-full bg-input-background border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary/50 transition-colors"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-muted-foreground block mb-1">Дэлгэрэнгүй (заавал биш)</label>
-            <input
-              value={detail}
-              onChange={(e) => setDetail(e.target.value)}
-              placeholder="Байр, орц, давхар, тоот"
-              className="w-full bg-input-background border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary/50 transition-colors"
-            />
-          </div>
-        </div>
-
-        <div className="flex gap-2 pt-1">
-          <button onClick={onClose} className="flex-1 border border-border py-3 rounded-xl text-sm hover:border-primary/40 transition-colors">
-            Болих
-          </button>
-          <button
-            onClick={() => { if (label && address) { onSave({ label, address, detail, icon }); onClose(); } }}
-            disabled={!label || !address}
-            className="flex-1 bg-primary text-primary-foreground py-3 rounded-xl text-sm disabled:opacity-40 hover:bg-primary/90 transition-colors"
-            style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
+        <Field label="Нэр" next={!label.trim()}>{(id) => <input id={id} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={30} placeholder="Жишээ: Ээжийн гэр" className={fieldCls} />}</Field>
+        <Field label="Хаяг" next={!!label.trim() && !address.trim()}>{(id) => <textarea id={id} rows={2} value={address} onChange={(e) => setAddress(e.target.value)} maxLength={240} placeholder="Баг, байр, орц, тоот" className={`${fieldCls} resize-none`} />}</Field>
+        <OrderCard>
+          <OrderRow
+            n={<MapPin className="w-3.5 h-3.5" strokeWidth={2.2} />}
+            label="Газрын зураг дээрх цэг"
+            action={<button type="button" onClick={() => setMapOpen(true)} className={softBtn}>{pos ? "Засах" : "Цэг заах"}</button>}
           >
-            Хадгалах
-          </button>
-        </div>
-      </div>
-    </div>
+            {pos ? "Хавсаргасан" : <span className="text-[12px] leading-[16px] font-medium">Заавал биш. Цэгтэй бол захиалах нь хурдан.</span>}
+          </OrderRow>
+        </OrderCard>
+      </Sheet>
+      <AnimatePresence>
+        {mapOpen && (
+          <LocationPicker target="to" title="Хаягийн цэгийг заана уу" initial={pos} onPick={(p) => { setPos(p); setMapOpen(false); }} onClose={() => setMapOpen(false)} />
+        )}
+      </AnimatePresence>
+    </>
   );
 }
 
 /** Нууц үг солих. Хуучин PIN/pattern-тэй хүн түүнийгээ нэг удаа оруулж нууц үгээр солино */
-function PasswordModal({ phone, method, onClose, onSaved }: { phone: string; method: string; onClose: () => void; onSaved: () => void }) {
+function PasswordSheet({ open, phone, method, onClose, onSaved }: { open: boolean; phone: string; method: string; onClose: () => void; onSaved: () => void }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const problem = passwordProblem(next, phone);
+  useEffect(() => {
+    if (open) { setCurrent(""); setNext(""); setError(""); }
+  }, [open]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -133,32 +148,30 @@ function PasswordModal({ phone, method, onClose, onSaved }: { phone: string; met
     }
   }
 
+  const drawing = method === "pattern" && !current;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <form onSubmit={save} role="dialog" aria-modal="true" aria-label="Нууц үг солих" className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 space-y-4 max-h-full overflow-y-auto">
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold">Нууц үг солих</h3>
-          <button type="button" onClick={onClose} aria-label="Хаах" className="w-11 h-11 -m-2.5 flex items-center justify-center text-muted-foreground hover:text-foreground">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Нууц үг солих"
+      subtitle="Солиход бусад төхөөрөмжөөс гарна"
+      footer={!drawing && <button type="submit" form="password-form" disabled={busy || !current || !!problem} className={`${mainBtn} hv-next`}>{busy ? <><Spinner className="w-4 h-4" /> Хадгалж байна</> : "Хадгалах"}</button>}
+    >
+      <form id="password-form" onSubmit={save} className="space-y-3">
         <input type="hidden" name="username" autoComplete="username" value={phone} readOnly />
-        {method === "pattern" && !current ? (
+        {drawing ? (
           <PatternLock title="Одоогийн pattern" subtitle="Хуучин pattern-аа нэг удаа зурна уу" error={error || undefined} onComplete={(p) => { setError(""); setCurrent(p); }} />
         ) : (
           <>
             {method !== "pattern" && (
-              <PasswordField label={method === "pin" ? "Одоогийн PIN" : "Одоогийн нууц үг"} pin={method === "pin"} autoFocus value={current} onChange={(v) => { setCurrent(v); setError(""); }} />
+              <PasswordField label={method === "pin" ? "Одоогийн PIN" : "Одоогийн нууц үг"} pin={method === "pin"} autoFocus next={!current} value={current} onChange={(v) => { setCurrent(v); setError(""); }} />
             )}
-            <PasswordField label="Шинэ нууц үг" isNew value={next} onChange={(v) => { setNext(v); setError(""); }} error={next.length >= 8 && problem ? problem : undefined} />
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <button type="submit" disabled={busy || !current || !!problem} className="w-full min-h-12 bg-primary text-primary-foreground rounded-xl font-bold disabled:opacity-40 hover:bg-primary/90 transition-colors">
-              {busy ? "Хадгалж байна…" : "Хадгалах"}
-            </button>
+            <PasswordField label="Шинэ нууц үг" isNew next={!!current && !next} value={next} onChange={(v) => { setNext(v); setError(""); }} error={next.length >= 8 && problem ? problem : undefined} />
+            {error && <p role="alert" className="text-[13px] leading-[18px] font-medium text-destructive">{error}</p>}
           </>
         )}
       </form>
-    </div>
+    </Sheet>
   );
 }
 
@@ -166,21 +179,21 @@ interface SettingsPageProps {
   userId: string;
   userName: string;
   userPhone: string;
+  /** Супер админ үзэж байна: мэдэгдлийг өөрийн утсанд бүртгэхгүй */
+  viewAs?: boolean;
   onLogout: () => void;
   phoneVerified?: boolean | null;
   onPhoneChanged?: (phone: string) => void;
 }
 
-export function SettingsPage({ userId, userName, userPhone, onLogout, phoneVerified = null, onPhoneChanged }: SettingsPageProps) {
-  const { photoUrl, setPhotoUrl, theme, toggleTheme, accentColor, setAccentColor, savedAddresses, addAddress, updateAddress, removeAddress, replaceAddresses, authMethod, setAuthMethod } = useUser();
-  const { offerUndo } = useUndo();
-  const [showAdd, setShowAdd] = useState(false);
-  const [editAddr, setEditAddr] = useState<SavedAddress | null>(null);
+export function SettingsPage({ userId, userName, userPhone, viewAs = false, onLogout, phoneVerified = null, onPhoneChanged }: SettingsPageProps) {
+  const { photoUrl, setPhotoUrl, theme, toggleTheme, accentColor, setAccentColor, savedAddresses, authMethod, setAuthMethod } = useUser();
   const legacy = authMethod === "pin" || authMethod === "pattern";
+  const [address, setAddress] = useState<SavedAddress | "new" | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [passwordSaved, setPasswordSaved] = useState(false);
 
-  // ── Профайл зураг ─────────────────────────────────────────────────
+  // ── Профайл зураг ──
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState("");
@@ -198,304 +211,79 @@ export function SettingsPage({ userId, userName, userPhone, onLogout, phoneVerif
     }
   }
 
-  // ── Push мэдэгдэл ────────────────────────────────────────────────
-  const [notifOn, setNotifOn] = useState(false);
-  const [notifBusy, setNotifBusy] = useState(false);
-  const [notifError, setNotifError] = useState("");
-
-  useEffect(() => {
-    isSubscribed().then(setNotifOn);
-  }, []);
-
-  async function handleToggleNotif() {
-    if (notifBusy) return;
-    setNotifBusy(true);
-    setNotifError("");
-    try {
-      if (notifOn) {
-        await unsubscribeFromPush();
-        setNotifOn(false);
-      } else {
-        await subscribeToPush("customer", userId);
-        setNotifOn(true);
-      }
-    } catch (e) {
-      setNotifError(e instanceof Error ? e.message : "Алдаа гарлаа. Дахин оролдоно уу.");
-    } finally {
-      setNotifBusy(false);
-    }
-  }
-
-  const managesPhone = !!onPhoneChanged && phoneVerified !== null;
-
   return (
-    <div className="space-y-5 pb-4">
-      {/* Profile card */}
-      <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
-       <div className="flex items-center gap-4">
-        {/* Профайл зураг — дарж солино */}
+    <div className="space-y-5">
+      <div className="flex items-center gap-4 pt-1">
         <button
+          type="button"
           onClick={() => photoInput.current?.click()}
           disabled={photoBusy}
           aria-label={photoUrl ? "Профайл зураг солих" : "Профайл зураг оруулах"}
-          className="relative w-16 h-16 rounded-full shrink-0 disabled:opacity-60"
+          className="relative shrink-0 w-[72px] h-[72px] rounded-full disabled:opacity-60"
         >
-          {photoUrl ? (
-            <img src={photoUrl} alt="" className="w-full h-full rounded-full object-cover border-2 border-primary/30" />
-          ) : (
-            <span className="w-full h-full rounded-full bg-primary/20 border-2 border-primary/30 flex items-center justify-center text-primary" style={{ fontFamily: "var(--font-display)", fontSize: "1.5rem", fontWeight: 700 }}>
-              {userName[0]}
-            </span>
-          )}
-          <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-primary text-primary-foreground border-2 border-card flex items-center justify-center">
-            {photoBusy ? <span className="w-3 h-3 border-2 border-white/60 border-t-transparent rounded-full animate-spin" /> : <Camera className="w-3 h-3" />}
+          {photoUrl
+            ? <img src={photoUrl} alt="" className="w-full h-full rounded-full object-cover" />
+            : <span className="w-full h-full rounded-full bg-secondary text-primary flex items-center justify-center text-[28px] font-bold">{userName[0]}</span>}
+          <span className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-primary text-primary-foreground ring-[3px] ring-background flex items-center justify-center">
+            {photoBusy ? <Spinner className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5" />}
           </span>
         </button>
-        <input
-          ref={photoInput}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => void pickPhoto(e.target.files?.[0])}
+        <input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={(e) => void pickPhoto(e.target.files?.[0])} />
+        <div className="min-w-0">
+          <h1 className="text-[24px] leading-[30px] tracking-[-0.03em] font-bold break-words">{userName}</h1>
+          {photoError && <p role="alert" className="mt-1 text-[12px] leading-[16px] font-medium text-destructive">{photoError}</p>}
+        </div>
+      </div>
+
+      <OrderCard>
+        <PhoneManage phone={userPhone} verified={onPhoneChanged ? phoneVerified : null} onChanged={onPhoneChanged} />
+        <MenuRow
+          icon={Lock}
+          label="Нууц үг"
+          sub={<span role="status">{passwordSaved ? "Солигдлоо. Бусад төхөөрөмжөөс гарлаа." : legacy ? "Хуучин PIN, pattern-ийн оронд нууц үг тохируулна уу" : "Нэвтрэхэд ашиглана"}</span>}
+          right={<button type="button" onClick={() => { setPasswordSaved(false); setPasswordOpen(true); }} className={softBtn}>{legacy ? "Тохируулах" : "Солих"}</button>}
         />
-        <div className="flex-1 min-w-0">
-          <p className="font-bold" style={{ fontFamily: "var(--font-display)" }}>{userName}</p>
-          {!managesPhone && <p className="text-sm text-muted-foreground">{userPhone}</p>}
-        </div>
-        <button
-          onClick={() => photoInput.current?.click()}
-          className="text-xs text-primary border border-primary/30 px-3 py-1.5 rounded-lg hover:bg-primary/10 transition-colors"
-        >
-          {photoUrl ? "Зураг солих" : "Зураг оруулах"}
-        </button>
-       </div>
-       {photoError && <p className="text-xs text-destructive">{photoError}</p>}
-       {managesPhone && (
-         <div className="border-t border-border pt-3">
-           <PhoneManage bare phone={userPhone} verified={phoneVerified} onChanged={onPhoneChanged!} />
-         </div>
-       )}
-      </div>
+      </OrderCard>
 
-      {/* Saved addresses */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-          <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: "0.7rem" }}>Хадгалагдсан хаягууд</p>
-          <button
-            onClick={() => setShowAdd(true)}
-            className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" /> Нэмэх
-          </button>
-        </div>
+      <section className="space-y-1.5">
+        <SectionTitle>Хадгалсан хаяг</SectionTitle>
+        <OrderCard>
+          {savedAddresses.map((a) => <MenuRow key={a.id} icon={ADDRESS_KIND[a.icon]?.icon ?? MapPin} label={a.label} sub={fullText(a)} onClick={() => setAddress(a)} />)}
+          <MenuRow icon={Plus} label="Хаяг нэмэх" sub={savedAddresses.length ? undefined : "Гэр, ажлаа хадгалбал захиалахдаа дахин бичихгүй"} chevron={false} onClick={() => setAddress("new")} />
+        </OrderCard>
+      </section>
 
-        {savedAddresses.length === 0 && (
-          <div className="px-4 py-6 text-center text-muted-foreground text-sm">
-            Хадгалагдсан хаяг байхгүй
-          </div>
-        )}
-
-        {savedAddresses.map((addr, i) => {
-          const cfg = ICON_MAP[addr.icon];
-          const Icon = cfg.icon;
-          return (
-            <div key={addr.id} className={`px-4 py-3 flex items-center gap-3 ${i < savedAddresses.length - 1 ? "border-b border-border" : ""}`}>
-              <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${cfg.bg}`}>
-                <Icon className={`w-4 h-4 ${cfg.color}`} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium">{addr.label}</p>
-                <p className="text-xs text-muted-foreground leading-relaxed">{addr.address}{addr.detail ? `, ${addr.detail}` : ""}</p>
-              </div>
-              <button
-                onClick={() => setEditAddr(addr)}
-                className="text-muted-foreground hover:text-primary transition-colors p-1"
-              >
-                <Pencil className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => {
-                  const prev = savedAddresses;
-                  removeAddress(addr.id);
-                  offerUndo(`"${addr.label}" хаяг устгагдлаа`, () => replaceAddresses(prev));
-                }}
-                className="text-muted-foreground hover:text-destructive transition-colors p-1"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          );
-        })}
-
-        <button
-          onClick={() => setShowAdd(true)}
-          className="w-full flex items-center gap-3 px-4 py-3 border-t border-border hover:bg-secondary/30 transition-colors text-muted-foreground"
-        >
-          <div className="w-9 h-9 rounded-xl border border-dashed border-border flex items-center justify-center">
-            <Plus className="w-4 h-4" />
-          </div>
-          <span className="text-sm">Шинэ хаяг нэмэх</span>
-        </button>
-      </div>
-
-      {/* Push мэдэгдэл */}
-      {pushConfigured() && (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-border">
-            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: "0.7rem" }}>Мэдэгдэл</p>
-          </div>
-          {!pushSupported() ? (
-            <div className="px-4 py-3 flex items-center gap-3 text-muted-foreground">
-              <BellOff className="w-5 h-5" />
-              <p className="text-sm">Энэ browser push мэдэгдэл дэмждэггүй</p>
-            </div>
-          ) : notificationPermission() === "denied" ? (
-            <div className="px-4 py-3 flex items-center gap-3 text-muted-foreground">
-              <BellOff className="w-5 h-5" />
-              <div>
-                <p className="text-sm">Мэдэгдэл хориглогдсон байна</p>
-                <p className="text-xs mt-0.5">Browser-ийн сайтын тохиргооноос зөвшөөрнө үү</p>
-              </div>
-            </div>
-          ) : (
-            <div className="px-4 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {notifOn ? <Bell className="w-5 h-5 text-primary" /> : <BellOff className="w-5 h-5 text-muted-foreground" />}
-                <div>
-                  <p className="text-sm font-medium">Захиалгын мэдэгдэл</p>
-                  <p className="text-xs text-muted-foreground">Статус өөрчлөгдөх бүрд push мэдэгдэл авна</p>
-                </div>
-              </div>
-              <button
-                onClick={handleToggleNotif}
-                disabled={notifBusy}
-                className={`w-12 h-6 rounded-full border transition-all relative disabled:opacity-50 ${notifOn ? "bg-primary border-primary" : "bg-secondary border-border"}`}
-              >
-                <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform absolute top-0.5 ${notifOn ? "translate-x-6" : "translate-x-0.5"}`} />
-              </button>
-            </div>
-          )}
-          {notifError && <p className="text-xs text-destructive px-4 pb-3">{notifError}</p>}
-        </div>
-      )}
-
-      {/* Appearance */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-border">
-          <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: "0.7rem" }}>Харагдац</p>
-        </div>
-        <div className="px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {theme === "dark" ? <Moon className="w-5 h-5 text-blue-400" /> : <Sun className="w-5 h-5 text-amber-400" />}
-            <div>
-              {/* Шилжүүлэгч асаалттай = харанхуй горим. Нэр нь үргэлж ижил байж төлөв нь ойлгомжтой */}
-              <p className="text-sm font-medium">Харанхуй горим</p>
-              <p className="text-xs text-muted-foreground">{theme === "dark" ? "Асаалттай" : "Унтраалттай — цайвар дэвсгэр"}</p>
+      <section className="space-y-1.5">
+        <SectionTitle>Тохиргоо</SectionTitle>
+        <OrderCard>
+          {!viewAs && <PushRow role="customer" userId={userId} sub="Захиалгын явц өөрчлөгдөх бүрд" />}
+          <MenuRow icon={Moon} label="Харанхуй горим" right={<Switch on={theme === "dark"} onChange={toggleTheme} label="Харанхуй горим" />} />
+          <div className="px-3 py-3 space-y-2">
+            <p className="text-[14px] leading-[18px] font-semibold">Апп-ын өнгө</p>
+            <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Апп-ын өнгө">
+              {ACCENTS.map((s) => (
+                <button key={s.key} type="button" role="radio" aria-checked={accentColor === s.key} onClick={() => setAccentColor(s.key)} className={`min-h-[68px] rounded-[12px] flex flex-col items-center justify-center gap-1.5 text-[12px] leading-[15px] transition-colors ${accentColor === s.key ? "bg-secondary font-bold" : "font-medium text-muted-foreground hover:bg-secondary/50"}`}>
+                  <span className="w-7 h-7 rounded-full flex items-center justify-center text-white" style={{ backgroundColor: s.color }}>{accentColor === s.key && <FlowIcon name="checkSmall" />}</span>
+                  {s.label}
+                </button>
+              ))}
             </div>
           </div>
-          <button
-            onClick={toggleTheme}
-            role="switch"
-            aria-checked={theme === "dark"}
-            aria-label="Харанхуй горим"
-            className={`w-12 h-6 rounded-full border transition-all relative ${theme === "dark" ? "bg-primary border-primary" : "bg-secondary border-border"}`}
-          >
-            <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform absolute top-0.5 ${theme === "dark" ? "translate-x-6" : "translate-x-0.5"}`} />
-          </button>
-        </div>
-        <div className="px-4 py-3 border-t border-border">
-          <p className="text-sm font-medium mb-2.5">Өнгөний загвар</p>
-          <div className="flex gap-3">
-            {ACCENT_SWATCHES.map((s) => (
-              <button
-                key={s.key}
-                onClick={() => setAccentColor(s.key)}
-                title={s.label}
-                className="flex flex-col items-center gap-1.5"
-              >
-                <span
-                  className="w-9 h-9 rounded-full flex items-center justify-center transition-all"
-                  style={{ backgroundColor: s.color, boxShadow: accentColor === s.key ? `0 0 0 2px var(--card), 0 0 0 4px ${s.color}` : "none" }}
-                >
-                  {accentColor === s.key && <CheckCircle className="w-4 h-4 text-white" />}
-                </span>
-                <span className="text-xs text-muted-foreground">{s.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+        </OrderCard>
+      </section>
 
-      {/* Security */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-border">
-          <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: "0.7rem" }}>Аюулгүй байдал</p>
-        </div>
-        <button
-          onClick={() => { setPasswordSaved(false); setPasswordOpen(true); }}
-          className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-secondary/30 transition-colors"
-        >
-          <span className="flex items-center gap-3 text-left">
-            <Lock className="w-5 h-5 text-muted-foreground" />
-            <span>
-              <span className="block text-sm font-medium">Нууц үг</span>
-              <span className="block text-xs text-muted-foreground" role="status">
-                {passwordSaved ? "Солигдлоо. Бусад төхөөрөмжөөс гарлаа" : legacy ? "Хуучин PIN/pattern хэвээр байна. Нууц үг тохируулна уу" : "Солиход бусад төхөөрөмжөөс гарна"}
-              </span>
-            </span>
-          </span>
-          <span className="text-xs font-semibold text-primary shrink-0 ml-3">{legacy ? "Тохируулах" : "Солих"}</span>
-        </button>
-      </div>
+      <OrderCard>
+        <MenuRow icon={LogOut} label="Гарах" danger chevron={false} onClick={onLogout} />
+      </OrderCard>
 
-      {/* Тусламж — хоосон байсан "Мэдэгдэл", "Хэл" мөрийн оронд */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-border">
-          <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider" style={{ fontSize: "0.7rem" }}>Тусламж</p>
-        </div>
-        {PHONES.map((ph, i, arr) => (
-          <a
-            key={ph.tel}
-            href={`tel:${ph.tel}`}
-            className={`w-full flex items-center justify-between px-4 py-3 hover:bg-secondary/30 transition-colors ${i < arr.length - 1 ? "border-b border-border" : ""}`}
-          >
-            <div className="flex items-center gap-3">
-              <Phone className="w-4 h-4 text-primary" />
-              <div>
-                <p className="text-sm font-semibold tabular">{ph.label}</p>
-                {i === 0 && <p className="text-xs text-muted-foreground">Өдөр бүр {WORK_HOURS}</p>}
-              </div>
-            </div>
-            <span className="text-xs font-semibold text-primary">Залгах</span>
-          </a>
-        ))}
-      </div>
-
-      {/* Logout */}
-      <button
-        onClick={onLogout}
-        className="w-full border border-destructive/30 text-destructive py-3 rounded-xl text-sm hover:bg-destructive/10 transition-colors"
-      >
-        Гарах
-      </button>
-
-      {showAdd && <AddAddressModal onClose={() => setShowAdd(false)} onSave={addAddress} />}
-      {editAddr && (
-        <AddAddressModal
-          initial={editAddr}
-          onClose={() => setEditAddr(null)}
-          onSave={(data) => updateAddress(editAddr.id, data)}
-        />
-      )}
-      {passwordOpen && (
-        <PasswordModal
-          phone={userPhone}
-          method={authMethod}
-          onClose={() => setPasswordOpen(false)}
-          onSaved={() => { setAuthMethod("pass"); setPasswordOpen(false); setPasswordSaved(true); }}
-        />
-      )}
-
+      <AddressSheet value={address} onClose={() => setAddress(null)} />
+      <PasswordSheet
+        open={passwordOpen}
+        phone={userPhone}
+        method={authMethod}
+        onClose={() => setPasswordOpen(false)}
+        onSaved={() => { setAuthMethod("pass"); setPasswordOpen(false); setPasswordSaved(true); }}
+      />
     </div>
   );
 }

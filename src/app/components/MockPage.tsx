@@ -80,6 +80,7 @@ export function MockPage() {
 
       {active && profile && (
         <CourierProfileModal
+          open
           name={active.name}
           phone={active.phone}
           rating={profile.rating}

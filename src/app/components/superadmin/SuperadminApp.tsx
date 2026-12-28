@@ -7,7 +7,7 @@ import type { Tariff } from "../../lib/pricing";
 import { RoleHeader } from "../shared/RoleHeader";
 import { useUser } from "../shared/UserContext";
 import { useState, useRef, useEffect } from "react";
-import { PushToggle } from "../shared/PushToggle";
+import { PushRow } from "../shared/PushToggle";
 import { alertNewOrder } from "../../lib/alert";
 import { Users, Truck, Plus, Pencil, Trash2, X, LogOut, Eye, EyeOff, CheckCircle, XCircle, Shield, MapPin, Settings, ImagePlus, Loader, Search, Smartphone, KeyRound, MessageSquare, ChevronRight } from "lucide-react";
 import { Logo } from "../shared/Logo";
@@ -443,19 +443,13 @@ export function SuperadminApp({
       <RoleHeader
         title="Супер админ"
         subtitle="Удирдлага"
-        width="2xl"
+        wide
         theme={theme}
         onToggleTheme={toggleTheme}
         onLogout={onLogout}
+        menu={[{ icon: Eye, label: "Role-оор үзэх", sub: "Бусад хэрэглэгчийн дэлгэцийг шалгах", onClick: onViewAs }]}
       >
-        <PushToggle role="superadmin" userId="superadmin" />
-        <button
-          onClick={onViewAs}
-          title="Бусад role-ын дэлгэцийг шалгах"
-          className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-3 h-9 rounded-xl transition-colors"
-        >
-          <Eye className="w-4 h-4" /> Role-оор үзэх
-        </button>
+        <PushRow role="superadmin" userId="superadmin" sub="Шинэ хүргэгч баримтаа оруулах бүрд" />
       </RoleHeader>
 
       <div className="max-w-2xl mx-auto w-full px-4 py-4 space-y-4">

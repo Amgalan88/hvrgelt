@@ -7,15 +7,15 @@ import { byAssignPriority, PRESENCE_LABEL } from "../../lib/courierPresence";
 import { CourierMap, seenText, useCourierPresence } from "./CourierMap";
 import { roadKm } from "../../lib/pricing";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
-import { RoleHeader, HeaderIconButton } from "../shared/RoleHeader";
+import { RoleHeader } from "../shared/RoleHeader";
 import { useState, Fragment } from "react";
 import { Package, Truck, MapPin, Phone, User, ChevronDown, Bell, LogOut, CheckCircle, Clock, X, Sun, Moon, Trash2, Download } from "lucide-react";
 import type { Order, OrderStatus, CourierUser } from "../shared/types";
 import { Spinner } from "../shared/Spinner";
 import { useUser } from "../shared/UserContext";
 import { Logo } from "../shared/Logo";
-import { PushToggle } from "../shared/PushToggle";
-import { useFirstVisitHelp, HelpButton, HelpModal } from "../shared/HelpGuide";
+import { PushRow } from "../shared/PushToggle";
+import { useFirstVisitHelp, HelpModal } from "../shared/HelpGuide";
 import { serviceById, serviceLabel } from "../customer/services";
 import { ExportModal } from "./ExportModal";
 import { VEHICLE_ICON } from "../../lib/vehicles";
@@ -124,16 +124,14 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
       <RoleHeader
         title={operatorName}
         subtitle="Оператор"
-        width="2xl"
+        wide
         theme={theme}
         onToggleTheme={toggleTheme}
         onLogout={onLogout}
+        onHelp={() => setHelpOpen(true)}
+        menu={[{ icon: Download, label: "Тайлан татах", sub: "Захиалгыг Excel файлаар", onClick: () => setExportOpen(true) }]}
       >
-        <HeaderIconButton onClick={() => setExportOpen(true)} label="Захиалгын тайлан татах">
-          <Download className="w-[18px] h-[18px]" />
-        </HeaderIconButton>
-        <HelpButton onClick={() => setHelpOpen(true)} />
-        <PushToggle role="operator" userId={operatorId} />
+        <PushRow role="operator" userId={operatorId} sub="Шинэ захиалга орж ирэх бүрд" />
       </RoleHeader>
 
       <div className="max-w-2xl mx-auto w-full px-4 py-4 space-y-4">
@@ -502,14 +500,7 @@ export function OperatorApp({ orders, couriers, operatorId, operatorName, onSetP
 
       {exportOpen && <ExportModal orders={orders} onClose={() => setExportOpen(false)} />}
 
-      {helpOpen && (
-        <HelpModal
-          title="Хэрхэн ашиглах вэ?"
-          subtitle="Захиалга удирдах алхмууд"
-          steps={OPERATOR_HELP_STEPS}
-          onClose={() => setHelpOpen(false)}
-        />
-      )}
+      <HelpModal open={helpOpen} title="Хэрхэн ашиглах вэ?" steps={OPERATOR_HELP_STEPS} onClose={() => setHelpOpen(false)} />
       <ConfirmDialog
         open={cancelId !== null}
         title="Захиалга цуцлах уу?"

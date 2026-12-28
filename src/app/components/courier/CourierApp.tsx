@@ -15,9 +15,9 @@ import { VEHICLE_ICON, missingDocs } from "../../lib/vehicles";
 import { alertNewOrder } from "../../lib/alert";
 import { useUser } from "../shared/UserContext";
 import { Logo } from "../shared/Logo";
-import { PushToggle } from "../shared/PushToggle";
+import { PushRow } from "../shared/PushToggle";
 import { notifyCourierDocsReady } from "../../lib/push";
-import { useFirstVisitHelp, HelpButton, HelpModal } from "../shared/HelpGuide";
+import { useFirstVisitHelp, HelpModal } from "../shared/HelpGuide";
 import { serviceById, serviceLabel } from "../customer/services";
 import { useLocationSharing } from "./useLocationSharing";
 import { navigateUrl, watchAllCourierLocations, type CourierLocation } from "../../lib/geo";
@@ -221,9 +221,9 @@ export function CourierApp({ orders, courierId, courierName, courierInfo, accoun
         theme={theme}
         onToggleTheme={toggleTheme}
         onLogout={onLogout}
+        onHelp={() => setHelpOpen(true)}
       >
-        <HelpButton onClick={() => setHelpOpen(true)} />
-        <PushToggle role="courier" userId={courierId} />
+        <PushRow role="courier" userId={courierId} sub="Шинэ захиалга гарах бүрд" />
       </RoleHeader>
 
       <div className="max-w-sm mx-auto w-full px-4 py-4 space-y-4">
@@ -596,14 +596,7 @@ export function CourierApp({ orders, courierId, courierName, courierInfo, accoun
         </div>
       )}
 
-      {helpOpen && (
-        <HelpModal
-          title="Хэрхэн ашиглах вэ?"
-          subtitle="Хүргэлт хийх алхмууд"
-          steps={COURIER_HELP_STEPS}
-          onClose={() => setHelpOpen(false)}
-        />
-      )}
+      <HelpModal open={helpOpen} title="Хэрхэн ашиглах вэ?" steps={COURIER_HELP_STEPS} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }

@@ -16,8 +16,8 @@ export const PHONES: ContactPhone[] = [
 
 export const WORK_HOURS = "08:00 – 22:00";
 
-/** Захиалга хаалттай үед харагдах бичиг. Огноо тогтвол энд бичнэ (Супер админ «Захиалга авах»-ыг асаахад алга болно) */
-export const LAUNCH_TEXT = "Тун удахгүй нээгдэнэ";
+/** Супер админ «Захиалга авах»-ыг унтраасан үед харагдах бичиг */
+export const CLOSED_TEXT = "Захиалга түр хаалттай";
 export const CITY = "Дархан хот";
 
 export const SOCIAL = {

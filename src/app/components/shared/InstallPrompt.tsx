@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { Bell, Copy, Check, Download, MoreHorizontal, X, Zap } from "lucide-react";
+import { Bell, Copy, Check, Download, MoreHorizontal, Zap } from "lucide-react";
 import { isInAppBrowser, useInstall } from "../../lib/install";
 import { IosInstallSheet } from "./InstallApp";
-import { LogoMark } from "./Logo";
+import { MenuRow } from "./Menu";
+import { OrderCard, OrderNotice, mainBtn, subBtn } from "./OrderCard";
+import { Sheet } from "./Sheet";
 
 type Role = "customer" | "courier" | "operator" | "partner" | "superadmin";
 
@@ -79,71 +80,40 @@ export function InstallPrompt({ role }: { role: Role }) {
 
   return (
     <>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className="fixed inset-0 z-[115] bg-black/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={later}
-          >
-            <motion.div
-              role="dialog"
-              aria-label="Апп суулгах"
-              className="bg-card text-foreground w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-              initial={{ y: 48 }}
-              animate={{ y: 0 }}
-              exit={{ y: 48 }}
-              transition={{ type: "spring", damping: 26, stiffness: 320 }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start gap-3">
-                <LogoMark size={52} />
-                <div className="flex-1 min-w-0">
-                  <p className="font-bold text-lg leading-tight">Апп-аа суулгах уу?</p>
-                  <p className="text-sm text-muted-foreground mt-1 leading-snug">{COPY[role]}</p>
-                </div>
-                <button onClick={later} aria-label="Хаах" className="text-muted-foreground hover:text-foreground p-1 -m-1">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {inApp ? (
-                <div className="mt-4 space-y-3">
-                  <p className="text-sm bg-amber-500/10 border border-amber-500/30 rounded-2xl px-3.5 py-3 leading-snug">
-                    Facebook, Messenger дотроос апп суулгах боломжгүй. Баруун дээд буланд{" "}
-                    <MoreHorizontal className="inline w-4 h-4 -mt-0.5" /> дараад <b>«Хөтчөөр нээх»</b> (Open in browser)-ийг сонгоно уу.
-                  </p>
-                  <button
-                    onClick={() => void copyLink()}
-                    className="w-full border border-border py-3 rounded-2xl font-semibold flex items-center justify-center gap-2"
-                  >
-                    {copied ? <><Check className="w-4 h-4 text-green-600" /> Хуулагдлаа — хөтөчдөө наана уу</> : <><Copy className="w-4 h-4" /> Хаягийг хуулах</>}
-                  </button>
-                  <button onClick={later} className="w-full text-sm text-muted-foreground py-1.5">Дараа</button>
-                </div>
-              ) : (
-                <>
-                  <ul className="mt-4 space-y-2 text-sm">
-                    <li className="flex items-center gap-2.5"><Zap className="w-4 h-4 text-primary shrink-0" /> Нүүр дэлгэцээс шууд нээгдэнэ, хурдан</li>
-                    <li className="flex items-center gap-2.5"><Bell className="w-4 h-4 text-primary shrink-0" /> Апп хаалттай байсан ч мэдэгдэл ирнэ</li>
-                  </ul>
-                  <div className="mt-5 grid grid-cols-[1fr_2fr] gap-2">
-                    <button onClick={later} className="border border-border py-3.5 rounded-2xl font-semibold text-muted-foreground">Дараа</button>
-                    <button
-                      onClick={() => void onInstall()}
-                      className="bg-primary text-primary-foreground py-3.5 rounded-2xl font-bold flex items-center justify-center gap-2"
-                    >
-                      <Download className="w-4 h-4" /> Суулгах
-                    </button>
-                  </div>
-                </>
-              )}
-            </motion.div>
-          </motion.div>
+      <Sheet
+        open={open}
+        onClose={later}
+        z={115}
+        title="Апп-аа суулгах уу?"
+        subtitle={COPY[role]}
+        footer={
+          <div className="flex gap-2">
+            <button type="button" onClick={later} className={subBtn}>Дараа</button>
+            {inApp ? (
+              <button type="button" onClick={() => void copyLink()} className={mainBtn}>
+                {copied ? <><Check className="w-5 h-5" /> Хуулагдлаа</> : <><Copy className="w-5 h-5" /> Хаягийг хуулах</>}
+              </button>
+            ) : (
+              <button type="button" onClick={() => void onInstall()} className={mainBtn}><Download className="w-5 h-5" /> Суулгах</button>
+            )}
+          </div>
+        }
+      >
+        {inApp ? (
+          <OrderCard>
+            <OrderNotice title="Энэ хөтчөөс суулгах боломжгүй">
+              {copied
+                ? "Chrome эсвэл Safari-гаа нээгээд хаягаа наана уу."
+                : <>Баруун дээд буланд <MoreHorizontal className="inline w-4 h-4 -mt-0.5" /> дараад «Хөтчөөр нээх» (Open in browser)-ийг сонгоно уу.</>}
+            </OrderNotice>
+          </OrderCard>
+        ) : (
+          <OrderCard>
+            <MenuRow icon={Zap} label="Нүүр дэлгэцээс шууд нээгдэнэ" />
+            <MenuRow icon={Bell} label="Апп хаалттай байсан ч мэдэгдэл ирнэ" />
+          </OrderCard>
         )}
-      </AnimatePresence>
+      </Sheet>
       <IosInstallSheet open={iosOpen} onClose={() => setIosOpen(false)} />
     </>
   );

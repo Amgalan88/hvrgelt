@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Square, X, Volume2 } from "lucide-react";
+import { Square, X } from "lucide-react";
 import { FlowIcon } from "./FlowIcon";
 import { RowNumber, softBtn } from "./OrderCard";
 import { VOICE_MAX_SEC, blobToDataUrl, uploadVoice, voiceMimeType, voicePlayUrl, voiceRecordable } from "../../lib/voice";
@@ -129,8 +129,8 @@ export function VoiceRecorder({
 export function VoicePlayer({ url, label }: { url?: string | null; label: string }) {
   if (!url) return null;
   return (
-    <div className="rounded-xl bg-primary/10 px-3 py-2 space-y-1.5">
-      <p className="text-xs font-semibold text-primary flex items-center gap-1.5"><Volume2 className="w-4 h-4" /> {label}</p>
+    <div className="mt-2 rounded-[12px] bg-secondary text-primary px-2.5 py-2 space-y-1.5">
+      <p className="text-[12px] leading-[15px] font-semibold flex items-center gap-1.5"><FlowIcon name="mic" /> {label}</p>
       <audio controls preload="none" src={voicePlayUrl(url)} className="w-full h-10" aria-label={label} />
     </div>
   );

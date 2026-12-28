@@ -24,14 +24,14 @@ export function ServicePick({ value, tariff, onPick }: { value: string; tariff: 
             aria-checked={on}
             aria-label={sv.label}
             onClick={() => onPick(sv.id)}
-            className={`rounded-[13px] border-2 p-2 flex flex-col items-center text-center gap-1 transition-colors ${on ? "border-primary bg-primary/10" : "border-transparent bg-card hover:border-primary/30"}`}
+            className={`rounded-[14px] border-2 px-1.5 py-2.5 flex flex-col items-center text-center gap-1.5 transition-colors ${on ? "border-primary bg-secondary" : "border-transparent bg-card hover:border-primary/30"}`}
           >
-            <span className={`w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center ${on ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}>
+            <span className={`w-9 h-9 rounded-[11px] overflow-hidden flex items-center justify-center ${on ? "bg-primary text-primary-foreground" : "bg-secondary text-primary"}`}>
               <ServiceThumb id={sv.id} iconClassName="w-5 h-5" />
             </span>
-            <span className="text-sm font-semibold leading-tight">{SERVICE_SHORT[sv.id] ?? sv.label}</span>
-            <span className={`text-xs leading-tight ${from != null ? "font-semibold text-primary" : "text-muted-foreground"}`}>
-              {from != null ? `₮${from.toLocaleString()}-аас` : "Үнэ тохирно"}
+            <span className="text-[13px] leading-[16px] font-semibold">{SERVICE_SHORT[sv.id] ?? sv.label}</span>
+            <span className={`text-[11px] leading-[14px] ${from != null ? "font-bold text-primary" : "font-medium text-muted-foreground"}`}>
+              {from != null ? `${from.toLocaleString()} ₮-өөс` : "Үнэ тохирно"}
             </span>
           </button>
         );

@@ -1,27 +1,30 @@
 import { useId, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { PASSWORD_MIN } from "../../../../server/password";
+import { fieldCls } from "./Field";
 
-/** Нууц үгийн талбар — хөтчийн нууц үг хадгалагч таньдаг autocomplete-тэй */
+/** Нууц үгийн талбар. Хөтчийн нууц үг хадгалагч таньдаг autocomplete-тэй */
 export function PasswordField({
-  label, value, onChange, isNew = false, pin = false, error, autoFocus,
+  label, value, onChange, isNew = false, pin = false, error, autoFocus, next = false,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
-  /** Шинээр тохируулж байна — хөтөч хүчтэй нууц үг санал болгоно */
+  /** Шинээр тохируулж байна: хөтөч хүчтэй нууц үг санал болгоно */
   isNew?: boolean;
   /** Хуучин тоон PIN */
   pin?: boolean;
   error?: string;
   autoFocus?: boolean;
+  /** Яг одоо бөглөх талбар */
+  next?: boolean;
 }) {
   const id = useId();
   const [show, setShow] = useState(false);
   return (
-    <div>
-      <label htmlFor={id} className="text-xs font-medium text-muted-foreground block mb-1.5">{label}</label>
-      <div className="relative">
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-[13px] leading-[17px] font-bold">{label}</label>
+      <div className={`relative rounded-[12px] ${next ? "hv-next hv-next-field" : ""}`}>
         <input
           id={id}
           name={isNew ? "new-password" : "password"}
@@ -35,22 +38,22 @@ export function PasswordField({
           autoFocus={autoFocus}
           aria-invalid={!!error}
           aria-describedby={error || isNew ? `${id}-note` : undefined}
-          className="w-full min-h-[3.25rem] bg-card md:bg-background border border-border rounded-2xl pl-4 pr-13 text-base focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition"
+          className={`${fieldCls} pr-12`}
         />
         <button
           type="button"
           onClick={() => setShow(!show)}
           aria-label={show ? "Нуух" : "Харуулах"}
           aria-pressed={show}
-          className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-muted-foreground hover:text-foreground"
+          className="absolute right-0.5 top-0.5 w-11 h-11 flex items-center justify-center text-muted-foreground hover:text-foreground"
         >
           {show ? <EyeOff className="w-[18px] h-[18px]" /> : <Eye className="w-[18px] h-[18px]" />}
         </button>
       </div>
       {error ? (
-        <p id={`${id}-note`} role="alert" className="text-xs text-destructive mt-2">{error}</p>
+        <p id={`${id}-note`} role="alert" className="text-[12px] leading-[16px] font-medium text-destructive">{error}</p>
       ) : isNew ? (
-        <p id={`${id}-note`} className="text-xs text-muted-foreground mt-2">Хамгийн багадаа {PASSWORD_MIN} тэмдэгт</p>
+        <p id={`${id}-note`} className="text-[12px] leading-[16px] text-muted-foreground">Хамгийн багадаа {PASSWORD_MIN} тэмдэгт</p>
       ) : null}
     </div>
   );

@@ -1,9 +1,15 @@
 // Утасны талбар + Verify.MN: хэрэглэгч кодоо өөрийн утаснаасаа 144773 руу SMS-ээр илгээнэ.
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle, Smartphone } from "lucide-react";
+import { Loader2, MessageSquare, Smartphone } from "lucide-react";
 import { authSetPhone } from "../../lib/authApi";
 import { normalizePhone } from "../../lib/phone";
 import { supabase } from "../../lib/supabase";
+import { Field, fieldCls } from "../shared/Field";
+import { FlowIcon } from "../shared/FlowIcon";
+import { Logo } from "../shared/Logo";
+import { MenuRow } from "../shared/Menu";
+import { OrderCard, OrderNotice, OrderRow, mainBtn, quietBtn, softBtn, titleCls } from "../shared/OrderCard";
+import { Sheet } from "../shared/Sheet";
 
 export type PhonePurpose = "signup" | "reset" | "phone";
 
@@ -12,9 +18,8 @@ type Stage = "idle" | "starting" | "pending" | "verified" | "expired";
 
 const POLL_MS = 3000;
 
-/** Идэвхгүй үед саарал, хамгийн багадаа 44px. */
-const actionBtn =
-  "shrink-0 min-h-11 min-w-11 px-3 rounded-xl text-sm font-semibold disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100 disabled:cursor-not-allowed";
+/** Талбарын хажуугийн товч. Идэвхгүй үед саарал */
+const sideBtn = "shrink-0 min-h-12 px-3 rounded-[12px] text-[13px] leading-[17px] font-bold disabled:bg-secondary disabled:text-muted-foreground";
 
 export function PhoneVerify({
   phone,
@@ -36,6 +41,8 @@ export function PhoneVerify({
   const [error, setError] = useState("");
   const [left, setLeft] = useState(0);
   const [ios, setIos] = useState(false);
+  /** SMS бичих цонхыг нээсэн: одоо зөвхөн хүлээнэ */
+  const [opened, setOpened] = useState(false);
   const checking = useRef(false);
   const verifiedRef = useRef(onVerified);
   verifiedRef.current = onVerified;
@@ -59,7 +66,7 @@ export function PhoneVerify({
         }
         if (status === "EXPIRED") setStage("expired");
       } catch {
-        // сүлжээний түр алдаа — дараагийн удаа дахин шалгана
+        // сүлжээний түр алдаа: дараагийн удаа дахин шалгана
       } finally {
         checking.current = false;
       }
@@ -111,6 +118,7 @@ export function PhoneVerify({
         return;
       }
       setSession(d);
+      setOpened(false);
       setLeft(Math.max(0, Math.floor((new Date(d.expiresAt).getTime() - Date.now()) / 1000)));
       setStage("pending");
     } catch {
@@ -130,104 +138,83 @@ export function PhoneVerify({
   const smsHref = session ? `sms:${session.shortcode}${ios ? "&" : "?"}body=${encodeURIComponent(session.code)}` : "#";
   const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
 
+  const editable = stage === "idle" || stage === "starting";
   return (
     <div className="space-y-3">
-      <div>
-        <label htmlFor="phone-verify" className="text-xs text-muted-foreground block mb-1.5">Утасны дугаар</label>
-        <div className="flex gap-2">
-          <div className="relative flex-1 min-w-0">
-            <Smartphone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <input
-              id="phone-verify"
-              value={phone}
-              readOnly={locked || lockPhone}
-              inputMode="numeric"
-              autoComplete="tel"
-              maxLength={12}
-              placeholder="99000000"
-              onChange={(e) => onPhone?.(e.target.value.replace(/\D/g, "").slice(0, 8))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && stage === "idle") {
-                  e.preventDefault();
-                  void start();
-                }
-              }}
-              className="w-full bg-card border border-border rounded-xl pl-10 pr-3 py-3 text-sm tabular focus:outline-none focus:border-primary/50"
-            />
+      <Field label="Утасны дугаар" error={error}>
+        {(id) => (
+          <div className="flex gap-2">
+            <div className={`flex-1 min-w-0 rounded-[12px] ${editable && !lockPhone && clean.length !== 8 ? "hv-next hv-next-field" : ""}`}>
+              <input
+                id={id}
+                value={phone}
+                readOnly={locked || lockPhone}
+                inputMode="numeric"
+                autoComplete="tel"
+                maxLength={12}
+                placeholder="99000000"
+                onChange={(e) => onPhone?.(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && stage === "idle") {
+                    e.preventDefault();
+                    void start();
+                  }
+                }}
+                className={`${fieldCls} tabular`}
+              />
+            </div>
+            {editable ? (
+              <button type="button" onClick={() => void start()} disabled={stage === "starting" || clean.length !== 8} className={`${sideBtn} bg-primary text-primary-foreground hv-next`}>
+                {stage === "starting" ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Түр хүлээнэ үү" /> : "Баталгаажуулах"}
+              </button>
+            ) : stage === "verified" && lockPhone ? null : (
+              <button type="button" onClick={reset} className={`${sideBtn} bg-secondary text-primary`}>{lockPhone ? "Цуцлах" : "Солих"}</button>
+            )}
           </div>
-          {stage === "idle" || stage === "starting" ? (
-            <button
-              type="button"
-              onClick={() => void start()}
-              disabled={stage === "starting" || clean.length !== 8}
-              className={`${actionBtn} bg-primary text-primary-foreground disabled:hover:bg-secondary`}
-            >
-              {stage === "starting" ? "..." : "Баталгаажуулах"}
-            </button>
-          ) : stage === "verified" && lockPhone ? null : (
-            <button type="button" onClick={reset} className={`${actionBtn} border border-border`}>
-              {lockPhone ? "Цуцлах" : "Солих"}
-            </button>
-          )}
-        </div>
-      </div>
-      {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
+        )}
+      </Field>
 
       {stage === "pending" && session && (
-        <div className="rounded-2xl border border-primary/40 bg-primary/10 p-4 text-sm space-y-3" aria-live="polite">
-          {session.mock && (
-            <p className="text-xs font-semibold text-muted-foreground bg-secondary rounded-lg px-2 py-1">
-              Туршилтын горим: SMS илгээхгүйгээр хэдэн секундэд баталгаажна
-            </p>
-          )}
-          <p>
-            <strong className="tabular">{clean}</strong> дугаараасаа <strong>{session.shortcode}</strong> руу энэ кодыг SMS-ээр илгээнэ үү.
-          </p>
-          <div className="flex items-center justify-center gap-3 bg-card rounded-xl py-3">
-            <span className="text-muted-foreground font-semibold text-sm">→ {session.shortcode}</span>
-            <input
-              readOnly
-              value={session.code}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              aria-label="Илгээх код"
-              size={Math.max(4, session.code.length)}
-              className="bg-transparent border-0 p-0 text-3xl font-extrabold tracking-[0.18em] tabular text-center focus:outline-none"
-            />
-          </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Заавал энэ дугаартай утаснаасаа илгээнэ үү (2 SIM-тэй бол тэр SIM-ээр). SMS-ийн үнэ <strong className="text-foreground">150₮</strong> — утсанд тань нэгж байх шаардлагатай.
-          </p>
-          <a href={smsHref} className="flex items-center justify-center min-h-11 bg-primary text-primary-foreground py-3 rounded-xl font-semibold">
-            ✉ SMS бичих
-          </a>
-          <div className="flex justify-between text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full border-2 border-border border-t-primary animate-spin" aria-hidden="true" />
-              SMS хүлээж байна…
-            </span>
-            <span className="tabular">{mmss} үлдсэн</span>
-          </div>
+        <div className="space-y-3" aria-live="polite">
+          <OrderCard>
+            {session.mock && <OrderNotice>Туршилтын горим: SMS илгээхгүйгээр хэдэн секундэд баталгаажна.</OrderNotice>}
+            <OrderRow n={1} state="next" label={<>Энэ кодыг <b className="text-foreground tabular">{session.shortcode}</b> руу илгээнэ</>}>
+              <input
+                readOnly
+                value={session.code}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                aria-label="Илгээх код"
+                className="block w-full bg-transparent border-0 p-0 text-[30px] leading-[38px] font-bold tracking-[0.14em] tabular focus:outline-none"
+              />
+            </OrderRow>
+            <OrderRow n={2} label="Энэ дугаартай утаснаасаа" sub="2 SIM-тэй бол тэр SIM-ээр илгээнэ. SMS-ийн үнэ 150 ₮."><span className="tabular">{clean}</span></OrderRow>
+            <OrderNotice icon={<Loader2 className="shrink-0 w-[18px] h-[18px] animate-spin" aria-hidden />} title={<>SMS хүлээж байна · <span className="tabular">{mmss}</span></>}>
+              Илгээсний дараа энэ дэлгэц өөрөө үргэлжилнэ.
+            </OrderNotice>
+          </OrderCard>
+          <a href={smsHref} onClick={() => setOpened(true)} className={`${mainBtn} ${opened ? "" : "hv-next"}`}><MessageSquare className="w-[18px] h-[18px]" /> SMS бичих</a>
         </div>
       )}
 
       {stage === "verified" && (
-        <p className="text-sm text-green-500 font-semibold flex items-center gap-1.5">
-          <CheckCircle className="w-4 h-4" /> Утасны дугаар баталгаажлаа
+        <p role="status" className="flex items-center gap-2.5 rounded-[14px] bg-secondary text-primary px-3 py-2.5 text-[13px] leading-[17px] font-bold">
+          <span className="shrink-0 w-[22px] h-[22px] rounded-full bg-primary text-primary-foreground flex items-center justify-center"><FlowIcon name="checkSmall" /></span>
+          Утасны дугаар баталгаажлаа
         </p>
       )}
 
       {stage === "expired" && (
-        <p className="text-xs text-destructive">
-          Хугацаа дууссан — хуучин код хүчингүй.{" "}
-          <button type="button" onClick={reset} className="inline-flex items-center min-h-11 underline font-semibold">Шинэ код авах</button>
-        </p>
+        <div className="flex items-center justify-between gap-3 rounded-[14px] bg-secondary pl-3 pr-1.5 py-1.5">
+          <p className="text-[13px] leading-[17px] font-medium">Кодын хугацаа дууссан.</p>
+          <button type="button" onClick={reset} className={`${softBtn} bg-card hv-next`}>Шинэ код авах</button>
+        </div>
       )}
     </div>
   );
 }
 
-/** Нэвтэрсний дараах хаалт — purpose phone, баталгаажмагц onDone. */
+/** Нэвтэрсний дараах хаалт. purpose phone, баталгаажмагц onDone. */
 export function PhoneGate({
   phone,
   onDone,
@@ -241,14 +228,57 @@ export function PhoneGate({
   title?: string;
   body?: string;
 }) {
+  const { value, setValue, error, saving, round, save } = usePhoneSave(phone, onDone, true);
+  return (
+    <div className="min-h-dvh bg-background text-foreground flex flex-col px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] max-w-[440px] mx-auto w-full">
+      <Logo size="sm" />
+      <h1 className={`${titleCls} mt-8`}>{title}</h1>
+      <p className="text-[14px] leading-[20px] text-muted-foreground mt-2 mb-6">{body}</p>
+      <PhoneVerify key={round} purpose="phone" phone={value} onPhone={setValue} onVerified={(id) => void save(id)} />
+      <SaveNote saving={saving} error={error} />
+      <button type="button" onClick={onLogout} className={`${quietBtn} mt-auto`}>Гарах</button>
+    </div>
+  );
+}
+
+/** Профайл, баримтын "Утас" мөр: баталгаажсан эсэх, дугаар солих. null = багана хараахан байхгүй */
+export function PhoneManage({ phone, verified, onChanged }: { phone: string; verified: boolean | null; onChanged?: (phone: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const { value, setValue, error, saving, round, save } = usePhoneSave(phone, (p) => { setOpen(false); onChanged?.(p); });
+  return (
+    <>
+      <MenuRow
+        icon={Smartphone}
+        label={<span className="tabular">{phone}</span>}
+        sub={verified === null ? "Утасны дугаар" : verified ? "Баталгаажсан дугаар" : "Дугаар баталгаажаагүй"}
+        right={verified !== null && onChanged && (
+          <button type="button" onClick={() => { setValue(normalizePhone(phone)); setOpen(true); }} className={`${softBtn} ${verified ? "" : "hv-next"}`}>{verified ? "Солих" : "Баталгаажуулах"}</button>
+        )}
+      />
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={verified ? "Утасны дугаар солих" : "Дугаараа баталгаажуулах"}
+        subtitle={verified ? "Шинэ дугаараа бичээд тэр утаснаасаа SMS илгээнэ. Дараа нь шинэ дугаараараа нэвтэрнэ." : "Дугаараа шалгаад тэр утаснаасаа SMS илгээнэ."}
+      >
+        <PhoneVerify key={round} purpose="phone" phone={value} onPhone={setValue} onVerified={(id) => void save(id)} />
+        <SaveNote saving={saving} error={error} />
+      </Sheet>
+    </>
+  );
+}
+
+/** Баталгаажсан дугаарыг бүртгэлд хадгална */
+function usePhoneSave(phone: string, onDone: (phone: string) => void, skippable = false) {
   const [value, setValue] = useState(normalizePhone(phone));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [round, setRound] = useState(0);
-
   async function save(id: string | null) {
-    if (!id || id === "skip") {
-      if (id === "skip") onDone(normalizePhone(value));
+    if (!id) return;
+    if (id === "skip") {
+      if (skippable) onDone(normalizePhone(value));
+      else setError("SMS баталгаажуулалт түр ажиллахгүй байна. Дараа дахин оролдоно уу.");
       return;
     }
     setSaving(true);
@@ -262,86 +292,10 @@ export function PhoneGate({
     }
     onDone(r.phone || normalizePhone(value));
   }
-
-  return (
-    <div className="min-h-dvh bg-background text-foreground flex flex-col px-5 py-8 max-w-sm mx-auto w-full" style={{ fontFamily: "var(--font-body)" }}>
-      <h2 className="text-[1.6rem] font-extrabold leading-tight" style={{ fontFamily: "var(--font-display)" }}>{title}</h2>
-      <p className="text-sm text-muted-foreground mt-2 mb-6 leading-relaxed">{body}</p>
-      <PhoneVerify key={round} purpose="phone" phone={value} onPhone={setValue} onVerified={(id) => void save(id)} />
-      {saving && <p className="text-sm text-muted-foreground mt-3">Хадгалж байна…</p>}
-      {error && <p className="text-xs text-destructive mt-3">{error}</p>}
-      <button type="button" onClick={onLogout} className="mt-auto min-h-11 text-sm text-muted-foreground">Гарах</button>
-    </div>
-  );
+  return { value, setValue, error, saving, round, save };
 }
 
-/** Тохиргоо: баталгаажсан тэмдэг, эсвэл дугаар солих. null = багана хараахан байхгүй. */
-export function PhoneManage({
-  phone,
-  verified,
-  onChanged,
-  bare = false,
-}: {
-  phone: string;
-  verified: boolean | null;
-  /** Өөр картын дотор — өөрийн хүрээгүй */
-  bare?: boolean;
-  onChanged: (phone: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(normalizePhone(phone));
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [round, setRound] = useState(0);
-  if (verified === null) return null;
-
-  async function save(id: string | null) {
-    if (!id || id === "skip") return;
-    setSaving(true);
-    setError("");
-    const r = await authSetPhone(normalizePhone(value), id);
-    setSaving(false);
-    if (!r.ok) {
-      setError(r.error || "Холболтын алдаа гарлаа");
-      setRound((n) => n + 1);
-      return;
-    }
-    setOpen(false);
-    onChanged(r.phone || normalizePhone(value));
-  }
-
-  return (
-    <div className={`space-y-3 ${bare ? "" : "bg-card border border-border rounded-2xl p-4"}`}>
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold tabular">{phone}</p>
-          <p className={`text-xs font-semibold ${verified ? "text-green-500" : "text-muted-foreground"}`}>
-            {verified ? "✓ Баталгаажсан" : "Баталгаажаагүй"}
-          </p>
-        </div>
-        {!open && (
-          <button
-            type="button"
-            onClick={() => { setOpen(true); setValue(normalizePhone(phone)); setError(""); }}
-            className={`text-xs min-h-11 px-3 rounded-lg border ${verified ? "border-border text-muted-foreground" : "border-primary/40 text-primary"}`}
-          >
-            {verified ? "Дугаар солих" : "Баталгаажуулах"}
-          </button>
-        )}
-      </div>
-      {open && (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {verified
-              ? "Шинэ дугаараа бичээд тэр утаснаасаа SMS илгээнэ. Дараа нь шинэ дугаараараа нэвтэрнэ."
-              : "Одоогийн дугаараа баталгаажуулах эсвэл шинэ дугаараа бичээд тэр утаснаасаа SMS илгээнэ."}
-          </p>
-          <PhoneVerify key={round} purpose="phone" phone={value} onPhone={setValue} onVerified={(id) => void save(id)} />
-          {saving && <p className="text-xs text-muted-foreground">Хадгалж байна…</p>}
-          {error && <p className="text-xs text-destructive">{error}</p>}
-          <button type="button" onClick={() => setOpen(false)} className="inline-flex items-center min-h-11 text-xs text-muted-foreground underline">Болих</button>
-        </div>
-      )}
-    </div>
-  );
+function SaveNote({ saving, error }: { saving: boolean; error: string }) {
+  if (saving) return <p role="status" className="mt-3 text-[13px] leading-[18px] text-muted-foreground">Хадгалж байна</p>;
+  return error ? <p role="alert" className="mt-3 text-[13px] leading-[18px] font-medium text-destructive">{error}</p> : null;
 }
